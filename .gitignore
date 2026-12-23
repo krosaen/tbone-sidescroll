@@ -2,3 +2,6 @@ DESIGN.md
 FEEDBACK*.md
 .DS_Store
 squirrel-studies/refs/
+# Only game code is public: notes and tool config stay local
+*.md
+.claude/
