@@ -27,6 +27,18 @@ const cookLeft=G=>{const d=G.dish,must=d.must.filter(x=>!G.have.includes(x)),fre
 return{
 original:{name:'Original',hero:'blob',how:'Turn to face a segment. Shoot the red things. Grab the gold ones, or face them and let them land.',set:{}},
 
+tap:{name:'Beat tap',rhythm:true,solo:true,hero:'drum',shoot:'Hit',pows:['heal','blast'],pal:['#4a2a6b','#553179','#a05bd0','#1f1030','#331c4d','#22123a'],
+ how:'No shooting. Tap a segment at the moment its enemy touches the gold ring, right on the beat. Armoured ones bounce back for a second hit on the next beat. Keys: turn, then Space.',
+ set:{play:'tap',drums:true,snap:'beat',segs:4,rings:4,bpm:92,rate:62,enemy:94,fast:0,tough:10,jitter:25,ramp:0,turn:40,grow:4,maxsegs:10,bpmup:4,maxbpm:150,life:6}},
+
+pulse:{name:'Power beat',rhythm:true,hero:'speaker',pows:['heal','slow','blast'],pal:['#1f4a63','#25566f','#3d9bb8','#0b2130','#143446','#0d2534'],
+ how:'Your power builds and peaks on every beat. Shoot right on it for a blast across three segments. Close is a normal shot; off the beat only fizzles.',
+ set:{beatshot:'power',drums:true,snap:'beat',move:'step',segs:5,rings:7,bpm:96,rate:66,enemy:92,fast:10,tough:25,jitter:15,ramp:0,wide:1,cool:120,shot:110,turn:60,grow:4,maxsegs:10,bpmup:4,maxbpm:150,tap:'turn'}},
+
+clock:{name:'Clockwork',rhythm:true,solo:true,hero:'clock',pows:['heal','slow','blast'],pal:['#6b5324','#785e2b','#d0a045','#2c200a','#43320f','#2e220a'],
+ how:'One button. You step to the next segment on every beat; shoot on the beat you land on an enemy. Each segment has its own note, so you play the tune. Left and right change direction.',
+ set:{beatshot:'power',spin:true,drums:true,snap:'beat',move:'step',segs:5,rings:10,bpm:96,rate:40,enemy:100,fast:0,tough:0,jitter:20,ramp:0,wide:0,cool:100,shot:110,turn:50,grow:4,maxsegs:9,bpmup:4,maxbpm:140}},
+
 monk:{name:'Still monk',hero:'monk',shoot:'Strike',foe:'ninja',pal:['#6b4a3a','#75523f','#a87850','#2a1a14','#3a2620','#2a1a15'],
  how:'Stay still and the ring around you fills. Strike when it is full for a huge blow across three segments. Move or strike too soon and you only get a short jab.',
  set:{segs:8,still:.9,wide:1,shot:160,cool:200,travel:4.6,rate:62,enemy:92,fast:20,tough:20,turn:80,tap:'fire',breaks:false}},
@@ -79,6 +91,9 @@ const eyes=(g,s,x,y,r,c)=>{o(g,x*s,-y*s,r*s,c);o(g,x*s,y*s,r*s,c)};
 const ln=(g,c,w,...a)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap=g.lineJoin='round';g.beginPath();for(let i=0;i<a.length;i+=2)g.lineTo(a[i],a[i+1]);g.stroke()};
 return{
  blob:{name:'Turret',draw(g,s,c){g.fillStyle='#d9c79c';g.beginPath();g.roundRect(s*.5,-s*.32,s*.95,s*.64,s*.16);g.fill();o(g,0,0,s,c);eyes(g,s,.4,.38,.17,'#0b4442')}},
+ drum:{name:'Drum',draw(g,s,c,pose){const h=pose.hit;for(const e of[-1,1])ln(g,'#e2b77a',s*.17,-s*.5,e*s*1.3,s*(.55+.3*h),e*s*(.55-.3*h));o(g,0,0,s*(1.08+.1*h),'#c23b57');o(g,0,0,s*(.88+.08*h),c);for(let i=0;i<8;i++){const a=i*T/8;o(g,Math.cos(a)*s*.98,Math.sin(a)*s*.98,s*.08,'#ffd24a')}eyes(g,s,.35,.3,.13,'#3a1230');p(g,'#ffd24a',s*1.2,-s*.25,s*1.6,0,s*1.2,s*.25)}},
+ speaker:{name:'Speaker',draw(g,s,c,pose){const h=pose.hit;g.fillStyle='#2a3440';g.beginPath();g.roundRect(-s,-s*.95,s*1.7,s*1.9,s*.25);g.fill();p(g,'#ff6a4d',s*.6,-s*.45,s*1.45,-s*.85,s*1.45,s*.85,s*.6,s*.45);o(g,-s*.15,0,s*(.68+.12*h),'#111920');o(g,-s*.15,0,s*(.5+.12*h),c);eyes(g,s,.02,.2,.1,'#111920')}},
+ clock:{name:'Clock',draw(g,s,c){o(g,0,0,s*1.12,'#d0a045');o(g,0,0,s*.94,c);for(let i=0;i<12;i++){const a=i*T/12;o(g,Math.cos(a)*s*.78,Math.sin(a)*s*.78,s*.06,'#5c430f')}ln(g,'#5c430f',s*.2,0,0,s*1.45,0);p(g,'#5c430f',s*1.3,-s*.28,s*1.75,0,s*1.3,s*.28);o(g,0,0,s*.18,'#ff6a4d')}},
  wizard:{name:'Cloaked wizard',draw(g,s,c){ln(g,'#b98a4a',s*.16,s*.1,s*1.05,s*1.35,s*.75);o(g,s*1.4,s*.74,s*.24,'#9fe8ff');p(g,'#4b2f86',s*.75,-s*.85,s*.75,s*.85,-s*.6,s*1.15,-s*1.5,0,-s*.6,-s*1.15);o(g,s*.15,0,s*.98,'#6a45b5',s*.98);o(g,s*.45,0,s*.5,c);p(g,'#e9e4f5',s*.55,-s*.38,s*1.25,0,s*.55,s*.38);p(g,'#3b2370',s*.4,-s*.7,s*.4,s*.7,-s*1.15,s*.15);o(g,-s*.15,0,s*.13,'#ffd24a')}},
  mech:{name:'Space mech',draw(g,s,c){for(const e of[-1,1]){g.fillStyle='#7c8fa3';g.fillRect(-s*.55,e*s*.98-s*.3,s*1.1,s*.6);g.fillStyle='#4a5a6b';g.fillRect(s*.35,e*s*.98-s*.15,s*1.05,s*.3)}p(g,'#b9c7d6',s*.9,-s*.4,s*.9,s*.4,s*.4,s*.8,-s*.8,s*.7,-s*.8,-s*.7,s*.4,-s*.8);o(g,s*.15,0,s*.46,c);o(g,s*.25,0,s*.32,'#38c6e8')}},
  monk:{name:'Monk',draw(g,s,c,pose){const h=pose.hit;o(g,-s*.1,0,s*.85,'#d9742b',s*1.15);p(g,'#a94f17',s*.3,-s*.95,s*.55,-s*.6,-s*.6,s*.95,-s*.85,s*.6);
