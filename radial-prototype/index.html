@@ -36,6 +36,7 @@ h1{font-size:clamp(24px,4vw,34px)}
 #goal .dot{min-width:16px;height:16px;border-radius:50%;padding:0}#goal .pic{font-size:30px}
 #over{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;pointer-events:none}
 #over>div{background:#083533ee;padding:18px 22px;border-radius:18px;pointer-events:auto;max-width:300px}
+#cl{display:block;margin-top:12px;font-size:14px;font-weight:800}#over #ctip{margin:6px 0 0;font-size:14px}
 #over h2{font-size:28px}#over p{margin:6px 0 12px;font-size:15px}
 .pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .pad button{min-height:60px;padding:4px;line-height:1.2;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -43,6 +44,8 @@ h1{font-size:clamp(24px,4vw,34px)}
 .pad .fire{background:var(--red);color:#3b0d03}.pad .fire small{color:#3b0d03}
 .pad .grab{background:var(--gold);color:#3a2600}.pad .grab small{color:#3a2600}
 .solo #bg{display:none}.solo .pad{grid-template-columns:1fr 1.6fr 1fr}
+[data-ctl=slice] :is(#bl,#br),[data-ctl=slice].solo .pad{display:none}[data-ctl=slice] .pad{grid-template-columns:1fr 1fr}
+[data-ctl=slice] .pad small{display:none}[data-ctl=slice] .pad button[aria-pressed=false]{background:var(--btn,#176b67);color:var(--soft)}
 .tr{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
 .tr label{display:flex;align-items:center;gap:8px;min-height:44px}
 .tr a{color:var(--gold);padding:10px 0}
@@ -77,6 +80,7 @@ h1{font-size:clamp(24px,4vw,34px)}
  .top{grid-area:top;flex-wrap:wrap;align-content:start}#goal{grid-area:goal;flex-wrap:wrap;font-size:14px}#goal b{min-width:26px;height:30px;font-size:16px}
  .stage{grid-area:stage;height:100%}.pad{display:contents}
  #bl{grid-area:bl}#br{grid-area:br}#bg{grid-area:bg}#bf{grid-area:bf}.solo #bf{grid-column:4/6}
+ [data-ctl=slice] #bg{grid-column:1/3}[data-ctl=slice] #bf{grid-column:4/6}
  .tr,#dev{max-width:none}
 }
 @media(min-width:680px) and (min-height:521px){
@@ -89,7 +93,7 @@ h1{font-size:clamp(24px,4vw,34px)}
  <div class="game"><div class="top"><h1>Radial prototype</h1><select id="var" aria-label="Variation"></select><div class="hud"><span><span class="w">Score </span><b id="score">0</b></span><span id="lives" role="img"></span><span id="fx"></span></div><button class="phone" id="pause2" aria-label="Pause">❚❚</button><button class="phone" id="totune">Tune</button></div>
  <div id="goal" hidden></div>
  <div class="stage"><canvas id="field" aria-label="Playing field. Turn with left and right arrows, shoot with space, grab with down arrow."></canvas>
-  <div id="over"><div><h2 id="ot">Ready?</h2><p id="op">Turn to face a segment. Shoot the red things. Grab the gold ones, or face them and let them land.</p><button class="go" id="start">Play</button></div></div></div>
+  <div id="over"><div><h2 id="ot">Ready?</h2><p id="op">Turn to face a segment. Shoot the red things. Grab the gold ones, or face them and let them land.</p><button class="go" id="start">Play</button><label id="cl">Controls<select id="ctl2"></select></label><p id="ctip"></p></div></div></div>
  <div class="pad">
   <button id="bl">Turn left<small>← or A</small></button><button id="bg" class="grab"><span id="lg">Grab</span><small>↓ or S</small></button><button id="bf" class="fire"><span id="lf">Shoot</span><small>Space</small></button><button id="br">Turn right<small>→ or D</small></button></div></div>
  <div class="tr"><button id="pause">Pause (P)</button><button id="step">Step 0.1 s</button><button id="again">Restart (R)</button><label><input type="checkbox" id="devon" checked>Developer view</label><label><input type="checkbox" id="snd" checked>Sound</label><a href="../">← all games</a></div>
@@ -147,8 +151,10 @@ const GROUPS=[
   ['claw','Grab time',300,80,1200,20,' ms','Out to full reach; you cannot shoot until it is back'],
   ['still','Stillness to charge',0,0,3,.1,' s','0 is off. Otherwise shots are weak until you have stayed still this long'],
   ['wide','Charged blow spreads',1,0,3,1,'','Extra segments hit on each side'],
-  ['tap','Tapping a segment',{turn:'Turns you to it',fire:'Turns and shoots',grab:'Turns and grabs'}],
   ['life','Hits you can take',5,1,10,1,'','']]],
+ ['Controls',[
+  ['ctl','Controls',{buttons:'Turn and shoot buttons',slice:'Tap a slice'}],
+  ['tap','Tapping a segment',{turn:'Turns you to it',fire:'Turns and shoots',grab:'Turns and grabs'}]]],
  ['Rules',[
   ['face','Power-ups only land if you face them',true],
   ['breaks','Shots destroy power-ups',true],
@@ -201,9 +207,12 @@ function clean(o){if(!o||typeof o!=='object')o={};const c=vset(Object.hasOwn(VAR
   else if(typeof r[2]==='boolean')c[k]=!!v;
   else if(Number.isFinite(+v))c[k]=clamp(k==='segs'||k==='rings'||k==='life'?Math.round(+v):+v,r[3],r[4])}
  if(Number.isFinite(+o.seed))c.seed=Math.abs(+o.seed|0);return c}
+/* these belong to the player and their device, so they survive a change of variation or preset */
+const mine=()=>({ctl:cfg.ctl,sync:cfg.sync,tapo:cfg.tapo});
 let cfg=clean(window.claude?.hot?.data?.cfg);
 if(!window.claude?.hot?.data?.cfg)try{cfg=clean(JSON.parse(localStorage.getItem(KEY)))}catch{}
-{const v=new URLSearchParams(location.search).get('v');if(v&&v!==cfg.v&&Object.hasOwn(VARIANTS,v))cfg=clean({v})}
+{const v=new URLSearchParams(location.search).get('v');if(v&&v!==cfg.v&&Object.hasOwn(VARIANTS,v))cfg=clean({v,...mine()});
+ const c=new URLSearchParams(location.search).get('c');if(c&&Object.hasOwn(LIM.ctl[2],c))cfg.ctl=c}
 window.claude?.hot?.snapshot?.(()=>({cfg}));
 
 /* ---------- Sound: small synth blips ---------- */
@@ -252,14 +261,14 @@ const facing=()=>mod(S.face,S.segs), beat=()=>60/S.bpm;
 const beatAt=t=>S.bA+(t-S.tA)/beat(), timeOf=b=>S.tA+(b-S.bA)*beat();
 function setBpm(v){const at=S.queue.map(q=>beatAt(q.at)),b=beatAt(S.t);S.tA=S.t;S.bA=b;S.bpm=v;if(cfg.snap!=='off')S.queue.forEach((q,i)=>q.at=timeOf(at[i]));unbook()}
 function setSegs(n){const old=S.segs,m=l=>n>old&&n-old<2?l:Math.min(n-1,Math.floor(l*n/old));if(n===old)return;
- for(const x of[...S.items,...S.queue,...S.shots,...S.bits])x.lane=m(x.lane);if(S.claw)S.claw.lane=m(S.claw.lane);S.last=m(S.last);
+ for(const x of[...S.items,...S.queue,...S.shots,...S.bits,...S.aims])x.lane=m(x.lane);if(S.claw)S.claw.lane=m(S.claw.lane);S.last=m(S.last);
  const f=m(mod(S.face,old));S.vis+=f-S.face;S.face=f;S.tq=0;S.act='';S.segs=n;S.grow=n===old+1?0:1}
 const tapping=()=>cfg.play==='tap', power=()=>cfg.beatshot==='power', HIT=.3;
 const travel=()=>cfg.move==='step'||tapping()?cfg.rings*beat():cfg.travel;
 const ramp=()=>1+cfg.ramp/100*S.t/60;
 function reset(){
  if(!cfg.lock)cfg.seed=Math.random()*1e6|0;rs=cfg.seed*7919+1;
- S={segs:cfg.segs,bpm:cfg.bpm,tA:0,bA:0,grow:1,lv:1,lvAt:0,combo:0,best:0,J:null,note:null,errs:[],t:0,gen:.2,last:0,n:0,dir:1,queue:[],items:[],shots:[],bits:[],claw:null,held:false,face:0,vis:0,tq:0,tcd:0,ccd:0,hold:0,holdT:0,fire:false,fireP:false,shake:0,flash:0,still:0,hit:0,fed:0,dry:0,act:'',goal:null,
+ S={segs:cfg.segs,bpm:cfg.bpm,tA:0,bA:0,grow:1,lv:1,lvAt:0,combo:0,best:0,J:null,note:null,errs:[],t:0,gen:.2,last:0,n:0,dir:1,queue:[],items:[],shots:[],aims:[],bits:[],claw:null,held:false,face:0,vis:0,tq:0,tcd:0,ccd:0,hold:0,holdT:0,fire:false,fireP:false,shake:0,flash:0,still:0,hit:0,fed:0,dry:0,act:'',goal:null,
   life:cfg.life,score:0,rapid:0,slow:0,dead:false,beatN:0,st:{turns:0,shots:0,hits:0,kills:0,got:0,miss:0,hurt:0}};
  V.start?.(S,rnd);unbook();fill();warm=true;const w=travel()*.45;for(let i=0;i<w*120;i++)sim(1/120);warm=false;S.lvAt=(Math.floor(beatAt(S.t)/4)+1+cfg.grow)*4;save()}
 /* an item is an enemy, a power-up, or a token: a letter, an ingredient, anything the variation judges */
@@ -327,6 +336,15 @@ function beatShot(){const J=S.J||onBeat(S.t);S.J=null;const f=mod(S.face+(cfg.sp
  if(J.q==='off')blip(150,.05,'triangle',.05);else blip(pitch(f),J.q==='perfect'?.3:.15,'triangle',.16);
  if(J.q==='perfect'){S.shake=Math.max(S.shake,.35);blip(130,.25,'sine',.2,45)}}
 function fireKey(){if(!playing)return;if(tapping())return hitLane(facing());if(power())S.J=onBeat(inputT());S.fire=S.fireP=true}
+/* ---------- Faster controls: face a segment at once, with no turning time ---------- */
+const ctl=()=>cfg.spin?'buttons':cfg.ctl; /* one-button versions have nothing to aim */
+let tapAct='fire';
+function face(l,still){const N=S.segs;let d=mod(l-facing(),N);if(d>N/2)d-=N;S.tq=0;S.act='';if(!d)return;S.face+=d;S.st.turns++;if(!still)S.still=0;blip(300,.025,'triangle',.05)}
+/* one tap turns and acts. A tap made during the cooldown waits its turn; the newest one wins */
+function slice(l){if(tapping()){face(l);hitLane(l);return}
+ S.aims.push({lane:l,act:tapAct,J:power()?onBeat(inputT()):null});if(S.aims.length>2)S.aims.splice(1,1)}
+function nextAim(){const q=S.aims[0];if(!q||S.claw)return;const g=q.act==='grab'&&!S.held;if(!g&&S.ccd>0)return;
+ S.aims.shift();face(q.lane,true);if(g)grab();else{S.fireP=true;S.J=q.J}}
 function strike(){const f=facing(),N=S.segs,full=S.still>=cfg.still,w=full?cfg.wide:0,lanes=new Set();
  for(let i=-w;i<=w;i++)lanes.add(mod(f+i,N));
  for(const lane of lanes){S.shots.push({lane,d:.03,big:full,wide:true,max:full?1:.4,hit:new Set()});S.st.shots++}
@@ -355,7 +373,7 @@ function sim(dt){
  S.still+=dt;S.hit=Math.max(0,S.hit-dt*4);
  /* shooting */
  if(!cfg.armed&&!S.held)S.fireP=false;
- S.ccd-=dt;S.rapid=Math.max(0,S.rapid-dt);S.slow=Math.max(0,S.slow-dt);
+ S.ccd-=dt;S.rapid=Math.max(0,S.rapid-dt);S.slow=Math.max(0,S.slow-dt);nextAim();
  if(power()&&!S.held){if(S.fireP){S.fireP=false;if(S.ccd<=0&&!S.claw){S.ccd=cfg.cool/1000;beatShot()}else S.J=null}}
  else if(cfg.still&&!S.held){if(S.fireP&&S.ccd<=0&&!S.claw){S.fireP=false;S.ccd=cfg.cool/1000;strike()}}
  else if((S.fire||S.fireP)&&(cfg.armed||S.held)&&S.ccd<=0&&!S.claw){S.fireP=false;S.ccd=cfg.cool/1000/(S.rapid?3:1);
@@ -489,21 +507,29 @@ $('rows').innerHTML=GROUPS.map(([t,rs,only])=>`<div${only?` data-only="${only}"`
  :`<div class="r" id="r-${k}"><label for="c-${k}">${l}<output id="o-${k}"></output></label><input type="range" id="c-${k}" min="${a}" max="${b}" step="${s}">${h?`<small>${h}</small>`:''}</div>`).join('')+'</div>').join('');
 $('var').innerHTML=['Rhythm','Ideas'].map(g=>`<optgroup label="${g}">${Object.entries(VARIANTS).filter(([,v])=>(v.rhythm?'Rhythm':'Ideas')===g).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('')}</optgroup>`).reverse().join('');
 $('pre').innerHTML=Object.keys(PRESETS).map(p=>`<button data-p="${p}">${p}</button>`).join('');
+$('ctl2').innerHTML=Object.entries(LIM.ctl[2]).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+/* controls can change at any time without losing the game */
+function dressCtl(){const c=ctl(),act=cfg.tap==='grab'?'grab':'fire',f=V.shoot||'Shoot',g=V.grabs||'Grab';document.body.dataset.ctl=c;$('ctl2').value=c;$('ctl2').disabled=cfg.spin;S&&(S.aims=[]);
+ $('lf').textContent=c==='slice'?'Taps: '+f.toLowerCase():f;$('lg').textContent=c==='slice'?'Taps: '+g.toLowerCase():g;
+ if(c==='slice')setAct(act);else for(const i of['bf','bg'])$(i).removeAttribute('aria-pressed');
+ $('ctip').textContent=cfg.spin?'This one only needs one button.':c==='slice'?tapping()?'Tap a slice to hit it.':`Tap a slice to turn there and ${(act==='grab'?g:f).toLowerCase()} at once. The buttons change what a tap does.`:''}
+function setCtl(c){cfg.ctl=c;dressCtl();show();const u=new URL(location);u.searchParams.set('c',c);try{history.replaceState(null,'',u)}catch{}}
+$('ctl2').onchange=e=>{setCtl(e.target.value);e.target.blur()};
 /* the page takes on the variation's colours and button names */
 function dress(){V=VARIANTS[cfg.v];$('var').value=cfg.v;const st=document.documentElement.style,p=V.pal;
  [['--deep',4],['--bg',5],['--btn',0],['--line',2]].forEach(([n,i])=>p?st.setProperty(n,p[i===4?5:i===5?4:i]):st.removeProperty(n));
- document.body.classList.toggle('solo',!!V.solo);$('lf').textContent=V.shoot||'Shoot';$('lg').textContent=V.grabs||'Grab';
+ document.body.classList.toggle('solo',!!V.solo);dressCtl();
  for(const e of document.querySelectorAll('[data-only]'))e.hidden=e.dataset.only!==cfg.v}
 function show(){for(const k in LIM){const e=$('c-'+k);if(e.type==='checkbox')e.checked=cfg[k];else e.value=cfg[k];const o=$('o-'+k);if(o)o.textContent=+(+cfg[k]).toFixed(2)+LIM[k][6]}
- $('r-travel').classList.toggle('off',cfg.move==='step'||tapping());$('r-rings').classList.toggle('off',cfg.move!=='step'&&!tapping());save()}
+ $('r-tap').classList.toggle('off',ctl()==='slice');$('r-travel').classList.toggle('off',cfg.move==='step'||tapping());$('r-rings').classList.toggle('off',cfg.move!=='step'&&!tapping());save()}
 const STREAM=['rate','enemy','fast','tough','pattern','spread','jitter','ramp','snap'];
 for(const k in LIM)$('c-'+k).addEventListener('input',e=>{const el=e.target,old=cfg[k];cfg[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;
  if(k==='segs')setSegs(cfg.segs);if(k==='bpm')setBpm(cfg.bpm);
  if(k==='life')S.life=clamp(S.life+cfg.life-old,1,cfg.life);
  if(STREAM.includes(k)||(k==='bpm'&&cfg.snap!=='off'))requeue();
- if(k==='bpm'||k==='speed'||k==='click'||k==='sync')unbook();show();hud()});
-function load(o){cfg=clean({...o,sync:cfg.sync,tapo:cfg.tapo});dress();reset();show();setPlay(false);draw()}
-$('pre').onclick=e=>{const p=e.target.dataset.p;if(p){load({...vset(cfg.v),...PRESETS[p]});$('msg').textContent=''}};
+ if(k==='bpm'||k==='speed'||k==='click'||k==='sync')unbook();if(k==='ctl')setCtl(cfg.ctl);if(k==='tap'||k==='spin'||k==='play')dressCtl();show();hud()});
+function load(o){cfg=clean({...o,...mine(),ctl:o.ctl||cfg.ctl});dress();reset();show();setPlay(false);draw()}
+$('pre').onclick=e=>{const p=e.target.dataset.p;if(p){load({...vset(cfg.v),...PRESETS[p],ctl:cfg.ctl});$('msg').textContent=''}};
 $('var').onchange=e=>{const v=e.target.value;e.target.blur();load({v});const u=new URL(location);v==='original'?u.searchParams.delete('v'):u.searchParams.set('v',v);try{history.replaceState(null,'',u)}catch{}};
 $('totune').onclick=()=>{setPlay(false);$('tune').scrollIntoView()};$('toplay').onclick=()=>scrollTo(0,0);$('pause2').onclick=()=>setPlay(!playing);
 $('copy').onclick=async()=>{save();try{await navigator.clipboard.writeText($('json').value);$('msg').textContent='Copied.'}catch{$('json').select();$('msg').textContent='Select the text and copy it.'}};
@@ -512,12 +538,16 @@ $('start').onclick=()=>setPlay(true);$('pause').onclick=()=>setPlay(!playing);$(
 $('step').onclick=()=>{if(S.dead)return;if(playing)setPlay(false);S.started=true;for(let i=0;i<12&&!S.dead;i++)sim(1/120);ui();draw()};
 $('devon').onchange=()=>{$('dev').hidden=!$('devon').checked;draw()};
 function turn(d){if(!playing)return;if(cfg.spin){S.dir=d;return}S.act='';S.tq=clamp(S.tq+d,-4,4);S.hold=d;S.holdT=0}
+/* with slices, the two buttons choose what a tap does: press to switch, or hold one while you tap and let go to switch back */
+let swapFrom='',swapUsed=false;
+function setAct(a){tapAct=a;$('bf').setAttribute('aria-pressed',a==='fire');$('bg').setAttribute('aria-pressed',a==='grab')}
 const press={bl:()=>turn(-1),br:()=>turn(1),bf:fireKey,bg:grab};
-for(const i in press){const b=$(i);b.addEventListener('pointerdown',e=>{e.preventDefault();if(!playing&&!S.dead&&!S.started)setPlay(true);try{b.setPointerCapture(e.pointerId)}catch{}press[i]()});
- for(const u of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(u,()=>{if(i==='bf')S.fire=false;if(i==='bl'&&S.hold<0||i==='br'&&S.hold>0)S.hold=0});
- b.addEventListener('contextmenu',e=>e.preventDefault());b.addEventListener('click',e=>{if(e.detail===0){press[i]();S.hold=0;S.fire=false}})}
-$('field').addEventListener('pointerdown',e=>{if(!playing)return;const b=$('field').getBoundingClientRect(),N=S.segs,a=Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)+Math.PI/2,
- l=mod(Math.round(a/TAU*N)+(cfg.camera==='world'?facing():0),N);if(cfg.spin){fireKey();S.fire=false;return}let d=mod(l-facing(),N);if(d>N/2)d-=N;S.act='';
+for(const i in press){const b=$(i);b.addEventListener('pointerdown',e=>{e.preventDefault();if(ctl()==='slice'){swapFrom=tapAct;swapUsed=false;setAct(i==='bg'?'grab':'fire');try{b.setPointerCapture(e.pointerId)}catch{}return}if(!playing&&!S.dead&&!S.started)setPlay(true);try{b.setPointerCapture(e.pointerId)}catch{}press[i]()});
+ for(const u of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(u,()=>{if(swapFrom){if(swapUsed)setAct(swapFrom);swapFrom=''}if(i==='bf')S.fire=false;if(i==='bl'&&S.hold<0||i==='br'&&S.hold>0)S.hold=0});
+ b.addEventListener('contextmenu',e=>e.preventDefault());b.addEventListener('click',e=>{if(e.detail===0){if(ctl()==='slice'){setAct(i==='bg'?'grab':'fire');return}press[i]();S.hold=0;S.fire=false}})}
+$('field').addEventListener('pointerdown',e=>{if(!playing)return;const b=$('field').getBoundingClientRect(),N=S.segs,x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,a=Math.atan2(y,x)+Math.PI/2,
+ l=Math.hypot(x,y)<b.width*.05?facing():mod(Math.round(a/TAU*N+(cfg.camera==='world'?S.vis:0)),N);if(cfg.spin){fireKey();S.fire=false;return}
+ if(ctl()==='slice'){swapUsed=true;slice(l);return}let d=mod(l-facing(),N);if(d>N/2)d-=N;S.act='';
  if(tapping()){S.face+=d;hitLane(l);return}
  if(d){S.tq=d;if(cfg.tap!=='turn')S.act=cfg.tap}else if(cfg.tap==='grab')grab();else{fireKey();S.fire=false}});
 for(const t of['pointerdown','keydown'])addEventListener(t,e=>{evT=e.timeStamp},true);
