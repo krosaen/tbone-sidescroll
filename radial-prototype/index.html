@@ -45,6 +45,14 @@ h1{font-size:clamp(24px,4vw,34px)}
 .pad .grab{background:var(--gold);color:#3a2600}.pad .grab small{color:#3a2600}
 .solo #bg{display:none}.solo .pad{grid-template-columns:1fr 1.6fr 1fr}
 [data-ctl=slice] :is(#bl,#br),[data-ctl=slice].solo .pad{display:none}[data-ctl=slice] .pad{grid-template-columns:1fr 1fr}
+#stick{display:none;position:relative;grid-column:span 2;border-radius:16px;background:var(--deep);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#stick small{position:absolute;inset:auto 0 8px;text-align:center;display:block!important;pointer-events:none}#stick.on small{visibility:hidden}
+#stick i{position:absolute;left:var(--x,50%);top:var(--y,44%);width:calc(var(--k)*2 + 26px);aspect-ratio:1;border:2px solid var(--line);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#stick b{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--soft);transform:translate(var(--dx,0),var(--dy,0))}#stick.push b{background:var(--gold)}
+:is([data-ctl=stick],[data-ctl=flick]) #stick{display:block}:is([data-ctl=stick],[data-ctl=flick]) :is(#bl,#br){display:none}
+:is([data-ctl=stick],[data-ctl=flick]) .pad{grid-template-columns:repeat(4,minmax(0,1fr))}:is([data-ctl=stick],[data-ctl=flick]).solo #bf{grid-column:span 2}
+:is([data-ctl=stick],[data-ctl=flick]) .pad>*{min-height:clamp(100px,18vh,140px)}
+@media(max-width:679px) and (max-height:700px){#stick small{display:none!important}#stick i{top:var(--y,50%)}}
 [data-ctl=slice] .pad small{display:none}[data-ctl=slice] .pad button[aria-pressed=false]{background:var(--btn,#176b67);color:var(--soft)}
 .tr{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
 .tr label{display:flex;align-items:center;gap:8px;min-height:44px}
@@ -80,6 +88,7 @@ h1{font-size:clamp(24px,4vw,34px)}
  .top{grid-area:top;flex-wrap:wrap;align-content:start}#goal{grid-area:goal;flex-wrap:wrap;font-size:14px}#goal b{min-width:26px;height:30px;font-size:16px}
  .stage{grid-area:stage;height:100%}.pad{display:contents}
  #bl{grid-area:bl}#br{grid-area:br}#bg{grid-area:bg}#bf{grid-area:bf}.solo #bf{grid-column:4/6}
+ #stick{grid-area:2/1/4/3}:is([data-ctl=stick],[data-ctl=flick]).solo #bf{grid-area:bg/bg/bf/bf}:is([data-ctl=stick],[data-ctl=flick]) .pad>*{min-height:0}
  [data-ctl=slice] #bg{grid-column:1/3}[data-ctl=slice] #bf{grid-column:4/6}
  .tr,#dev{max-width:none}
 }
@@ -95,7 +104,7 @@ h1{font-size:clamp(24px,4vw,34px)}
  <div class="stage"><canvas id="field" aria-label="Playing field. Turn with left and right arrows, shoot with space, grab with down arrow."></canvas>
   <div id="over"><div><h2 id="ot">Ready?</h2><p id="op">Turn to face a segment. Shoot the red things. Grab the gold ones, or face them and let them land.</p><button class="go" id="start">Play</button><label id="cl">Controls<select id="ctl2"></select></label><p id="ctip"></p></div></div></div>
  <div class="pad">
-  <button id="bl">Turn left<small>← or A</small></button><button id="bg" class="grab"><span id="lg">Grab</span><small>↓ or S</small></button><button id="bf" class="fire"><span id="lf">Shoot</span><small>Space</small></button><button id="br">Turn right<small>→ or D</small></button></div></div>
+  <div id="stick" role="img" aria-label="Thumb stick: touch anywhere here and push the way you want to face"><i><b></b></i><small>Thumb here</small></div><button id="bl">Turn left<small>← or A</small></button><button id="bg" class="grab"><span id="lg">Grab</span><small>↓ or S</small></button><button id="bf" class="fire"><span id="lf">Shoot</span><small>Space</small></button><button id="br">Turn right<small>→ or D</small></button></div></div>
  <div class="tr"><button id="pause">Pause (P)</button><button id="step">Step 0.1 s</button><button id="again">Restart (R)</button><label><input type="checkbox" id="devon" checked>Developer view</label><label><input type="checkbox" id="snd" checked>Sound</label><a href="../">← all games</a></div>
  <div id="dev"><h2>Incoming queue</h2><p>One row per segment, numbered clockwise from the top. Click the queued side to add an enemy; click an item to swap it for a good one, and again to remove it. Easiest while paused.</p>
   <canvas id="roll" aria-label="Queue of incoming items by segment and time"></canvas><dl id="stats"></dl></div>
@@ -153,7 +162,8 @@ const GROUPS=[
   ['wide','Charged blow spreads',1,0,3,1,'','Extra segments hit on each side'],
   ['life','Hits you can take',5,1,10,1,'','']]],
  ['Controls',[
-  ['ctl','Controls',{buttons:'Turn and shoot buttons',slice:'Tap a slice'}],
+  ['ctl','Controls',{buttons:'Turn and shoot buttons',slice:'Tap a slice',stick:'Mini stick and buttons',flick:'Mini stick, push to shoot'}],
+  ['stick','Stick size',26,12,70,2,' px','How far your thumb moves for a full push'],
   ['tap','Tapping a segment',{turn:'Turns you to it',fire:'Turns and shoots',grab:'Turns and grabs'}]]],
  ['Rules',[
   ['face','Power-ups only land if you face them',true],
@@ -208,7 +218,7 @@ function clean(o){if(!o||typeof o!=='object')o={};const c=vset(Object.hasOwn(VAR
   else if(Number.isFinite(+v))c[k]=clamp(k==='segs'||k==='rings'||k==='life'?Math.round(+v):+v,r[3],r[4])}
  if(Number.isFinite(+o.seed))c.seed=Math.abs(+o.seed|0);return c}
 /* these belong to the player and their device, so they survive a change of variation or preset */
-const mine=()=>({ctl:cfg.ctl,sync:cfg.sync,tapo:cfg.tapo});
+const mine=()=>({ctl:cfg.ctl,stick:cfg.stick,sync:cfg.sync,tapo:cfg.tapo});
 let cfg=clean(window.claude?.hot?.data?.cfg);
 if(!window.claude?.hot?.data?.cfg)try{cfg=clean(JSON.parse(localStorage.getItem(KEY)))}catch{}
 {const v=new URLSearchParams(location.search).get('v');if(v&&v!==cfg.v&&Object.hasOwn(VARIANTS,v))cfg=clean({v,...mine()});
@@ -345,6 +355,13 @@ function slice(l){if(tapping()){face(l);hitLane(l);return}
  S.aims.push({lane:l,act:tapAct,J:power()?onBeat(inputT()):null});if(S.aims.length>2)S.aims.splice(1,1)}
 function nextAim(){const q=S.aims[0];if(!q||S.claw)return;const g=q.act==='grab'&&!S.held;if(!g&&S.ccd>0)return;
  S.aims.shift();face(q.lane,true);if(g)grab();else{S.fireP=true;S.J=q.J}}
+/* a stick (thumb or gamepad) pushed towards angle a, clockwise from up. o remembers one push */
+function steer(o,a,on,push){if(!on){if(o.on&&push)S.fire=false;o.on=false;return}
+ if(cfg.spin){o.on=true;if(Math.abs(Math.sin(a))>.3)S.dir=Math.sin(a)>0?1:-1;return}
+ const N=S.segs,fresh=!o.on;if(fresh){o.on=true;o.base=cfg.camera==='world'?facing():0}
+ const x=a/TAU*N+o.base,d=mod(x-facing()+N/2,N)-N/2,first=fresh||push&&Math.abs(d)>N/4; /* a quick flip to the other side is a new push */
+ if(Math.abs(d)>(first?.5:.62))face(mod(Math.round(x),N),push); /* a little sticky, so the edge between two segments does not flicker */
+ if(push){const g=cfg.tap==='grab'&&!tapping();if(first){if(g&&!S.held)grab();else fireKey()}S.fire=!g&&!power()&&!cfg.still&&!tapping()}}
 function strike(){const f=facing(),N=S.segs,full=S.still>=cfg.still,w=full?cfg.wide:0,lanes=new Set();
  for(let i=-w;i<=w;i++)lanes.add(mod(f+i,N));
  for(const lane of lanes){S.shots.push({lane,d:.03,big:full,wide:true,max:full?1:.4,hit:new Set()});S.st.shots++}
@@ -499,7 +516,7 @@ function hud(){const h=V.goal?.(S,cfg)||(cfg.grow?`<span>Level ${S.lv} · ${S.se
  $('score').textContent=S.score;$('lives').textContent=cfg.god?'No limit':'♥'.repeat(Math.max(0,S.life))+'♡'.repeat(Math.max(0,cfg.life-S.life));$('lives').setAttribute('aria-label',S.life+' hits left');
  $('fx').textContent=S.rapid?'Rapid '+Math.ceil(S.rapid):S.slow?'Slow '+Math.ceil(S.slow):'';
  $('stats').innerHTML=[['Time',S.t.toFixed(0)+' s'],['On the field',S.items.length],['Shots that hit',s.shots?Math.round(s.hits/s.shots*100)+'%':'–'],['Turns per kill',s.kills?(s.turns/s.kills).toFixed(1):'–'],['Power-ups got / lost',s.got+' / '+s.miss],['Hits taken',s.hurt],...(S.errs.length?[['Timing, on average',timing()],['Best streak',S.best]]:[])].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}
-function setPlay(v){if(v){try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();if(V.say&&!S.started&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch{}if(S.dead)reset();S.started=true}else{S.hold=0;S.fire=false;unbook();window.speechSynthesis?.cancel()}playing=v;ui()}
+function setPlay(v){if(v){try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();if(V.say&&!S.started&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch{}if(S.dead)reset();S.started=true}else{stickOff();S.hold=0;S.fire=false;unbook();window.speechSynthesis?.cancel()}playing=v;ui()}
 function restart(){reset();setPlay(true)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}if(document.activeElement!==$('json'))$('json').value=JSON.stringify(cfg)}
 $('rows').innerHTML=GROUPS.map(([t,rs,only])=>`<div${only?` data-only="${only}"`:''}><h2>${t}</h2>`+rs.map(([k,l,d,a,b,s,u,h])=>typeof d==='object'?`<div class="r" id="r-${k}"><label for="c-${k}">${l}</label><select id="c-${k}">${Object.entries(d).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></div>`
@@ -509,10 +526,10 @@ $('var').innerHTML=['Rhythm','Ideas'].map(g=>`<optgroup label="${g}">${Object.en
 $('pre').innerHTML=Object.keys(PRESETS).map(p=>`<button data-p="${p}">${p}</button>`).join('');
 $('ctl2').innerHTML=Object.entries(LIM.ctl[2]).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
 /* controls can change at any time without losing the game */
-function dressCtl(){const c=ctl(),act=cfg.tap==='grab'?'grab':'fire',f=V.shoot||'Shoot',g=V.grabs||'Grab';document.body.dataset.ctl=c;$('ctl2').value=c;$('ctl2').disabled=cfg.spin;S&&(S.aims=[]);
+function dressCtl(){const c=ctl(),act=cfg.tap==='grab'?'grab':'fire',f=V.shoot||'Shoot',g=V.grabs||'Grab';document.body.dataset.ctl=c;$('ctl2').value=c;$('stick').style.setProperty('--k',cfg.stick+'px');$('ctl2').disabled=cfg.spin;stickOff();S&&(S.aims=[]);
  $('lf').textContent=c==='slice'?'Taps: '+f.toLowerCase():f;$('lg').textContent=c==='slice'?'Taps: '+g.toLowerCase():g;
  if(c==='slice')setAct(act);else for(const i of['bf','bg'])$(i).removeAttribute('aria-pressed');
- $('ctip').textContent=cfg.spin?'This one only needs one button.':c==='slice'?tapping()?'Tap a slice to hit it.':`Tap a slice to turn there and ${(act==='grab'?g:f).toLowerCase()} at once. The buttons change what a tap does.`:''}
+ $('ctip').textContent=cfg.spin?'This one only needs one button.':c==='slice'?tapping()?'Tap a slice to hit it.':`Tap a slice to turn there and ${(act==='grab'?g:f).toLowerCase()} at once. The buttons change what a tap does.`:c==='stick'?'Rest a thumb on the pad and push the way you want to face. Small moves are enough.':c==='flick'?`Push the stick to turn there and ${(act==='grab'?g:f).toLowerCase()} at once.${act==='fire'&&!power()&&!cfg.still&&!tapping()?' Hold it to keep going.':''}`:''}
 function setCtl(c){cfg.ctl=c;dressCtl();show();const u=new URL(location);u.searchParams.set('c',c);try{history.replaceState(null,'',u)}catch{}}
 $('ctl2').onchange=e=>{setCtl(e.target.value);e.target.blur()};
 /* the page takes on the variation's colours and button names */
@@ -527,7 +544,7 @@ for(const k in LIM)$('c-'+k).addEventListener('input',e=>{const el=e.target,old=
  if(k==='segs')setSegs(cfg.segs);if(k==='bpm')setBpm(cfg.bpm);
  if(k==='life')S.life=clamp(S.life+cfg.life-old,1,cfg.life);
  if(STREAM.includes(k)||(k==='bpm'&&cfg.snap!=='off'))requeue();
- if(k==='bpm'||k==='speed'||k==='click'||k==='sync')unbook();if(k==='ctl')setCtl(cfg.ctl);if(k==='tap'||k==='spin'||k==='play')dressCtl();show();hud()});
+ if(k==='bpm'||k==='speed'||k==='click'||k==='sync')unbook();if(k==='stick')$('stick').style.setProperty('--k',cfg.stick+'px');if(k==='ctl')setCtl(cfg.ctl);if(k==='tap'||k==='spin'||k==='play')dressCtl();show();hud()});
 function load(o){cfg=clean({...o,...mine(),ctl:o.ctl||cfg.ctl});dress();reset();show();setPlay(false);draw()}
 $('pre').onclick=e=>{const p=e.target.dataset.p;if(p){load({...vset(cfg.v),...PRESETS[p],ctl:cfg.ctl});$('msg').textContent=''}};
 $('var').onchange=e=>{const v=e.target.value;e.target.blur();load({v});const u=new URL(location);v==='original'?u.searchParams.delete('v'):u.searchParams.set('v',v);try{history.replaceState(null,'',u)}catch{}};
@@ -551,6 +568,23 @@ $('field').addEventListener('pointerdown',e=>{if(!playing)return;const b=$('fiel
  if(tapping()){S.face+=d;hitLane(l);return}
  if(d){S.tq=d;if(cfg.tap!=='turn')S.act=cfg.tap}else if(cfg.tap==='grab')grab();else{fireKey();S.fire=false}});
 for(const t of['pointerdown','keydown'])addEventListener(t,e=>{evT=e.timeStamp},true);
+/* The mini stick. It appears under your thumb and trails after it, so turning right round never takes more than a small move */
+let st=null;
+function stickOff(){if(st){steer(st,0,false,ctl()==='flick');st=null}const e=$('stick');e.className='';for(const v of['--x','--y','--dx','--dy'])e.style.removeProperty(v)}
+function stickMove(e){if(!st||e.pointerId!==st.id)return;const k=cfg.stick,b=$('stick').getBoundingClientRect();let x=e.clientX-st.x,y=e.clientY-st.y;const r=Math.hypot(x,y);
+ if(r>k){st.x+=x*(1-k/r);st.y+=y*(1-k/r);x*=k/r;y*=k/r}
+ const on=r>k*(st.on?.3:.45),z=$('stick').style;if(playing){evT=e.timeStamp;steer(st,Math.atan2(x,-y),on,ctl()==='flick')}
+ z.setProperty('--x',st.x-b.left+'px');z.setProperty('--y',st.y-b.top+'px');z.setProperty('--dx',x+'px');z.setProperty('--dy',y+'px');$('stick').className='on'+(on?' push':'')}
+$('stick').addEventListener('pointerdown',e=>{e.preventDefault();if(st)return;if(!playing&&!S.dead&&!S.started)setPlay(true);try{$('stick').setPointerCapture(e.pointerId)}catch{}st={id:e.pointerId,x:e.clientX,y:e.clientY,on:false};stickMove(e)});
+$('stick').addEventListener('pointermove',stickMove);$('stick').addEventListener('contextmenu',e=>e.preventDefault());
+for(const u of['pointerup','pointercancel','lostpointercapture'])$('stick').addEventListener(u,e=>{if(st&&e.pointerId===st.id)stickOff()});
+/* A real gamepad works with any control choice: left stick aims, A or right trigger shoots, X, B or left trigger grabs, Start pauses */
+const gp={on:false,was:{}};
+function gamepad(n){let p;try{p=[...navigator.getGamepads()].find(p=>p&&p.connected&&p.axes.length>1)}catch{}if(!p)return;
+ const hit=(k,...b)=>{const v=b.some(i=>p.buttons[i]?.pressed),w=gp.was[k];gp.was[k]=v;return v===!!w?0:v?1:-1},f=hit('f',0,7),g=hit('g',1,2,6),go=hit('p',9);
+ if(go>0)setPlay(!playing);if(!playing){gp.on=false;return}evT=n;
+ const[x,y]=p.axes;if(gp.on||Math.hypot(x,y)>.5)steer(gp,Math.atan2(x,-y),Math.hypot(x,y)>(gp.on?.35:.5),ctl()==='flick');
+ if(f>0)fireKey();if(f<0)S.fire=false;if(g>0)grab()}
 const K={ArrowLeft:'bl',KeyA:'bl',ArrowRight:'br',KeyD:'br',Space:'bf',ArrowUp:'bf',KeyW:'bf',ArrowDown:'bg',KeyS:'bg',KeyE:'bg'};
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,select,textarea'))return;
  if(e.code==='KeyP'&&!e.repeat)setPlay(!playing);else if(e.code==='KeyR'&&!e.repeat)restart();
@@ -582,6 +616,7 @@ function think(n){
  if(d)S.tq=d;else if(!good&&cfg.armed){if(!cfg.still||S.still>=cfg.still||it.d<.3)S.fireP=true}else if(it.d<cfg.reach/100)grab()}
 function frame(n){const dt=clamp((n-lastT)/1000,0,.25);lastT=n;
  if(bot)think(n);
+ gamepad(n);
  if(playing){acc+=dt*cfg.speed;while(acc>=1/120&&playing){acc-=1/120;sim(1/120)}hud()}
  clock(n/1000,acc);
  draw();requestAnimationFrame(frame)}
