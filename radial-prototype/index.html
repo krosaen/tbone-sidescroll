@@ -50,9 +50,9 @@ h1{font-size:clamp(24px,4vw,34px)}
 #stick small{position:absolute;inset:auto 0 8px;text-align:center;display:block!important;pointer-events:none}#stick.on small{visibility:hidden}
 #stick i{position:absolute;left:var(--x,50%);top:var(--y,44%);width:calc(var(--k)*2 + 26px);aspect-ratio:1;border:2px solid var(--line);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
 #stick b{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--soft);transform:translate(var(--dx,0),var(--dy,0))}#stick.push b{background:var(--gold)}
-:is([data-ctl=stick],[data-ctl=flick]) #stick{display:block}:is([data-ctl=stick],[data-ctl=flick]) :is(#bl,#br){display:none}
-:is([data-ctl=stick],[data-ctl=flick]) .pad{grid-template-columns:repeat(4,minmax(0,1fr))}:is([data-ctl=stick],[data-ctl=flick]).solo #bf{grid-column:span 2}
-:is([data-ctl=stick],[data-ctl=flick]) .pad>*{min-height:clamp(100px,18vh,140px)}
+:is([data-ctl=stick],[data-ctl=flick],[data-ctl=smart]) #stick{display:block}:is([data-ctl=stick],[data-ctl=flick],[data-ctl=smart]) :is(#bl,#br){display:none}
+:is([data-ctl=stick],[data-ctl=flick],[data-ctl=smart]) .pad{grid-template-columns:repeat(4,minmax(0,1fr))}:is([data-ctl=stick],[data-ctl=flick],[data-ctl=smart]).solo #bf{grid-column:span 2}
+:is([data-ctl=stick],[data-ctl=flick],[data-ctl=smart]) .pad>*{min-height:clamp(100px,18vh,140px)}
 @media(max-width:679px) and (max-height:700px){#stick small{display:none!important}#stick i{top:var(--y,50%)}}
 [data-ctl=slice] .pad small{display:none}[data-ctl=slice] .pad button[aria-pressed=false]{background:var(--btn,#176b67);color:var(--soft)}
 .tr{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
@@ -90,7 +90,7 @@ h1{font-size:clamp(24px,4vw,34px)}
  .top{grid-area:top;flex-wrap:wrap;align-content:start}#goal{grid-area:goal;flex-wrap:wrap;font-size:14px}#goal b{min-width:26px;height:30px;font-size:16px}
  .stage{grid-area:stage;height:100%}.pad{display:contents}
  #bl{grid-area:bl}#br{grid-area:br}#bg{grid-area:bg}#bf{grid-area:bf}.solo #bf{grid-column:4/6}
- #stick{grid-area:2/1/4/3}:is([data-ctl=stick],[data-ctl=flick]).solo #bf{grid-area:bg/bg/bf/bf}:is([data-ctl=stick],[data-ctl=flick]) .pad>*{min-height:0}
+ #stick{grid-area:2/1/4/3}:is([data-ctl=stick],[data-ctl=flick],[data-ctl=smart]).solo #bf{grid-area:bg/bg/bf/bf}:is([data-ctl=stick],[data-ctl=flick],[data-ctl=smart]) .pad>*{min-height:0}
  [data-ctl=slice] #bg{grid-column:1/3}[data-ctl=slice] #bf{grid-column:4/6}
  .tr,#dev{max-width:none}
 }
@@ -164,7 +164,7 @@ const GROUPS=[
   ['wide','Charged blow spreads',1,0,3,1,'','Extra segments hit on each side'],
   ['life','Hits you can take',5,1,10,1,'','']]],
  ['Controls',[
-  ['ctl','Controls',{buttons:'Turn and shoot buttons',slice:'Tap a slice',stick:'Mini stick and buttons',flick:'Mini stick, push to shoot'}],
+  ['ctl','Controls',{buttons:'Turn and shoot buttons',slice:'Tap a slice',stick:'Mini stick and buttons',flick:'Mini stick, push to shoot',smart:'Mini stick, shoot or grab'}],
   ['stick','Stick size',26,12,70,2,' px','How far your thumb moves for a full push'],
   ['tap','Tapping a segment',{turn:'Turns you to it',fire:'Turns and shoots',grab:'Turns and grabs'}]]],
  ['Rules',[
@@ -362,6 +362,7 @@ function beatShot(){const J=S.J||onBeat(S.t);S.J=null;const f=mod(S.face+(cfg.sp
 function fireKey(){if(!playing)return;if(tapping())return hitLane(facing());if(power())S.J=onBeat(inputT());S.fire=S.fireP=true}
 /* ---------- Faster controls: face a segment at once, with no turning time ---------- */
 const ctl=()=>cfg.spin?'buttons':cfg.ctl; /* one-button versions have nothing to aim */
+const pushing=()=>['flick','smart'].includes(ctl());
 let tapAct='fire';
 function face(l,still){const N=S.segs;let d=mod(l-facing(),N);if(d>N/2)d-=N;S.tq=0;S.act='';if(!d)return;S.face+=d;S.st.turns++;if(!still)S.still=0;blip(300,.025,'triangle',.05)}
 /* one tap turns and acts. A tap made during the cooldown waits its turn; the newest one wins */
@@ -369,12 +370,23 @@ function slice(l){if(tapping()){face(l);hitLane(l);return}
  S.aims.push({lane:l,act:tapAct,J:power()?onBeat(inputT()):null});if(S.aims.length>2)S.aims.splice(1,1)}
 function nextAim(){const q=S.aims[0];if(!q||S.claw)return;const g=q.act==='grab'&&!S.held;if(!g&&S.ccd>0)return;
  S.aims.shift();face(q.lane,true);if(g)grab();else{S.fireP=true;S.J=q.J}}
+/* the smart push looks at the nearest thing in the segment: grab what is good (once it is in reach), shoot what is bad, leave the rest alone.
+   first: the moment of the push. Holding keeps watching the segment */
+const wanted=it=>it.kind==='token'?judge(it)==='want':isPow(it.kind);
+function autoAct(first){if(!playing||S.claw)return;const it=S.items.filter(i=>i.lane===facing()&&!i.gone&&!i.held).sort((a,b)=>a.d-b.d)[0],near=it&&it.d<=cfg.reach/100,
+  shoot=()=>{if(first)fireKey();else if(S.ccd<=0&&!power()&&!cfg.still)S.fireP=true;S.fire=false};
+ if(S.held){if(first)shoot();return} /* sending off what you caught takes a new push */
+ if(!it){if(first&&cfg.armed)shoot();return}
+ if(wanted(it)){if(near)grab();return}
+ if(it.kind==='token'&&judge(it)!=='bad')return;
+ if(near&&it.kind!=='token'&&(cfg.eats||!cfg.armed&&cfg.throws))grab();else if(cfg.armed)shoot()}
 /* a stick (thumb or gamepad) pushed towards angle a, clockwise from up. o remembers one push */
-function steer(o,a,on,push){if(!on){if(o.on&&push)S.fire=false;o.on=false;return}
+function steer(o,a,on,push){if(!on){if(o.on&&push)S.fire=S.auto=false;o.on=false;return}
  if(cfg.spin){o.on=true;if(Math.abs(Math.sin(a))>.3)S.dir=Math.sin(a)>0?1:-1;return}
  const N=S.segs,fresh=!o.on;if(fresh){o.on=true;o.base=cfg.camera==='world'?facing():0}
  const x=a/TAU*N+o.base,d=mod(x-facing()+N/2,N)-N/2,first=fresh||push&&Math.abs(d)>N/4; /* a quick flip to the other side is a new push */
  if(Math.abs(d)>(first?.5:.62))face(mod(Math.round(x),N),push); /* a little sticky, so the edge between two segments does not flicker */
+ if(push&&ctl()==='smart'&&!tapping()){S.auto=true;if(first)autoAct(true);return}
  if(push){const g=cfg.tap==='grab'&&!tapping();if(first){if(g&&!S.held)grab();else fireKey()}S.fire=!g&&!power()&&!cfg.still&&!tapping()}}
 function strike(){const f=facing(),N=S.segs,full=S.still>=cfg.still,w=full?cfg.wide:0,lanes=new Set();
  for(let i=-w;i<=w;i++)lanes.add(mod(f+i,N));
@@ -404,14 +416,14 @@ function sim(dt){
  S.still+=dt;S.hit=Math.max(0,S.hit-dt*4);
  /* shooting */
  if(!cfg.armed&&!S.held)S.fireP=false;
- S.ccd-=dt;S.rapid=Math.max(0,S.rapid-dt);S.slow=Math.max(0,S.slow-dt);nextAim();
+ S.ccd-=dt;S.rapid=Math.max(0,S.rapid-dt);S.slow=Math.max(0,S.slow-dt);nextAim();if(S.auto)autoAct(false);
  if(power()&&!S.held){if(S.fireP){S.fireP=false;if(S.ccd<=0&&!S.claw){S.ccd=cfg.cool/1000;beatShot()}else S.J=null}}
  else if(cfg.still&&!S.held){if(S.fireP&&S.ccd<=0&&!S.claw){S.fireP=false;S.ccd=cfg.cool/1000;strike()}}
  else if((S.fire||S.fireP)&&(cfg.armed||S.held)&&S.ccd<=0&&!S.claw){S.fireP=false;S.ccd=cfg.cool/1000/(S.rapid?3:1);
   S.shots.push({lane:facing(),d:.03,big:S.held,hit:new Set()});if(S.held&&!cfg.armed){S.score+=10;S.st.kills++}S.held=false;S.st.shots++;blip(760,.06,'square',.03,300)}
  for(const s of S.shots){s.d+=dt*1000/cfg.shot;
   for(const it of S.items.filter(i=>i.lane===s.lane&&!i.gone&&!i.held).sort((a,b)=>a.d-b.d)){
-   if(it.d>s.d||s.gone)break;if(it.d>(s.max||1)||s.hit.has(it)||(isPow(it.kind)&&!cfg.breaks))continue;s.hit.add(it);
+   if(it.d>s.d||s.gone)break;if(it.d>(s.max||1)||s.hit.has(it)||(isPow(it.kind)&&!cfg.breaks)||(ctl()==='smart'&&wanted(it)))continue;s.hit.add(it);
    if(s.hit.size===1)S.st.hits++;
    if(it.kind==='token'){const j=judge(it);if(j==='friend'){it.gone=true;hurt(it.lane);if(S.dead)break}
     else if(j==='bad')kill(it);else{it.gone=true;if(j==='want')S.st.miss++;burst(it.lane,it.d,'#fff4dc');blip(200,.12,'triangle',.08,90)}}
@@ -530,7 +542,7 @@ function hud(){const h=V.goal?.(S,cfg)||(cfg.grow?`<span>Level ${S.lv} · ${S.se
  $('score').textContent=S.score;$('lives').textContent=cfg.god?'No limit':'♥'.repeat(Math.max(0,S.life))+'♡'.repeat(Math.max(0,cfg.life-S.life));$('lives').setAttribute('aria-label',S.life+' hits left');
  $('fx').textContent=S.rapid?'Rapid '+Math.ceil(S.rapid):S.slow?'Slow '+Math.ceil(S.slow):'';
  $('stats').innerHTML=[['Time',S.t.toFixed(0)+' s'],['On the field',S.items.length],['Shots that hit',s.shots?Math.round(s.hits/s.shots*100)+'%':'–'],['Turns per kill',s.kills?(s.turns/s.kills).toFixed(1):'–'],['Power-ups got / lost',s.got+' / '+s.miss],['Hits taken',s.hurt],...(S.errs.length?[['Timing, on average',timing()],['Best streak',S.best]]:[])].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}
-function setPlay(v){if(v){wake();try{if(V.say&&!S.started&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch{}if(S.dead)reset();S.started=true}else{stickOff();S.hold=0;S.fire=false;unbook();window.speechSynthesis?.cancel()}playing=v;ui()}
+function setPlay(v){if(v){wake();try{if(V.say&&!S.started&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch{}if(S.dead)reset();S.started=true}else{stickOff();S.auto=false;S.hold=0;S.fire=false;unbook();window.speechSynthesis?.cancel()}playing=v;ui()}
 function restart(){reset();setPlay(true)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}if(document.activeElement!==$('json'))$('json').value=JSON.stringify(cfg)}
 $('rows').innerHTML=GROUPS.map(([t,rs,only])=>`<div${only?` data-only="${only}"`:''}><h2>${t}</h2>`+rs.map(([k,l,d,a,b,s,u,h])=>typeof d==='object'?`<div class="r" id="r-${k}"><label for="c-${k}">${l}</label><select id="c-${k}">${Object.entries(d).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></div>`
@@ -543,7 +555,7 @@ $('ctl2').innerHTML=Object.entries(LIM.ctl[2]).map(([k,n])=>`<option value="${k}
 function dressCtl(){const c=ctl(),act=cfg.tap==='grab'?'grab':'fire',f=V.shoot||'Shoot',g=V.grabs||'Grab';document.body.dataset.ctl=c;const own=!!V.rhythm;$('beat2').checked=own||cfg.beat;$('beat2').disabled=own;$('r-beat').classList.toggle('off',own);$('ctl2').value=c;$('stick').style.setProperty('--k',cfg.stick+'px');$('ctl2').disabled=cfg.spin;stickOff();S&&(S.aims=[]);
  $('lf').textContent=c==='slice'?'Taps: '+f.toLowerCase():f;$('lg').textContent=c==='slice'?'Taps: '+g.toLowerCase():g;
  if(c==='slice')setAct(act);else for(const i of['bf','bg'])$(i).removeAttribute('aria-pressed');
- $('ctip').textContent=cfg.spin?'This one only needs one button.':c==='slice'?tapping()?'Tap a slice to hit it.':`Tap a slice to turn there and ${(act==='grab'?g:f).toLowerCase()} at once. The buttons change what a tap does.`:c==='stick'?'Rest a thumb on the pad and push the way you want to face. Small moves are enough.':c==='flick'?`Push the stick to turn there and ${(act==='grab'?g:f).toLowerCase()} at once.${act==='fire'&&!power()&&!cfg.still&&!tapping()?' Hold it to keep going.':''}`:''}
+ $('ctip').textContent=cfg.spin?'This one only needs one button.':c==='slice'?tapping()?'Tap a slice to hit it.':`Tap a slice to turn there and ${(act==='grab'?g:f).toLowerCase()} at once. The buttons change what a tap does.`:c==='stick'?'Rest a thumb on the pad and push the way you want to face. Small moves are enough.':c==='smart'?tapping()?'Push the stick to turn there and hit.':'Push to turn there. It shoots the bad and grabs the good.':c==='flick'?`Push the stick to turn there and ${(act==='grab'?g:f).toLowerCase()} at once.${act==='fire'&&!power()&&!cfg.still&&!tapping()?' Hold it to keep going.':''}`:''}
 function setCtl(c){cfg.ctl=c;dressCtl();show();const u=new URL(location);u.searchParams.set('c',c);try{history.replaceState(null,'',u)}catch{}}
 function changeBeat(on){cfg=clean(setBeat(on));setBpm(cfg.bpm);requeue();dressCtl();show();const u=new URL(location);u.searchParams.set('beat',on?1:0);try{history.replaceState(null,'',u)}catch{}}
 $('beat2').onchange=e=>changeBeat(e.target.checked);
@@ -586,10 +598,10 @@ $('field').addEventListener('pointerdown',e=>{if(!playing)return;const b=$('fiel
 for(const t of['pointerdown','keydown'])addEventListener(t,e=>{evT=e.timeStamp},true);
 /* The mini stick. It appears under your thumb and trails after it, so turning right round never takes more than a small move */
 let st=null;
-function stickOff(){if(st){steer(st,0,false,ctl()==='flick');st=null}const e=$('stick');e.className='';for(const v of['--x','--y','--dx','--dy'])e.style.removeProperty(v)}
+function stickOff(){if(st){steer(st,0,false,pushing());st=null}const e=$('stick');e.className='';for(const v of['--x','--y','--dx','--dy'])e.style.removeProperty(v)}
 function stickMove(e){if(!st||e.pointerId!==st.id)return;if(e.type==='pointermove'&&!e.buttons){stickOff();return}const k=cfg.stick,b=$('stick').getBoundingClientRect();let x=e.clientX-st.x,y=e.clientY-st.y;const r=Math.hypot(x,y);
  if(r>k){st.x+=x*(1-k/r);st.y+=y*(1-k/r);x*=k/r;y*=k/r}
- const on=r>k*(st.on?.3:.45),z=$('stick').style;if(playing){evT=e.timeStamp;steer(st,Math.atan2(x,-y),on,ctl()==='flick')}
+ const on=r>k*(st.on?.3:.45),z=$('stick').style;if(playing){evT=e.timeStamp;steer(st,Math.atan2(x,-y),on,pushing())}
  z.setProperty('--x',st.x-b.left+'px');z.setProperty('--y',st.y-b.top+'px');z.setProperty('--dx',x+'px');z.setProperty('--dy',y+'px');$('stick').className='on'+(on?' push':'')}
 $('stick').addEventListener('pointerdown',e=>{e.preventDefault();if(st)stickOff();if(!playing&&!S.dead&&!S.started)setPlay(true);try{$('stick').setPointerCapture(e.pointerId)}catch{}st={id:e.pointerId,touch:e.pointerType==='touch',x:e.clientX,y:e.clientY,on:false};stickMove(e)});
 $('stick').addEventListener('pointermove',stickMove);$('stick').addEventListener('contextmenu',e=>e.preventDefault());
@@ -605,7 +617,7 @@ const gp={on:false,was:{}};
 function gamepad(n){let p;try{p=[...navigator.getGamepads()].find(p=>p&&p.connected&&p.axes.length>1)}catch{}if(!p)return;
  const hit=(k,...b)=>{const v=b.some(i=>p.buttons[i]?.pressed),w=gp.was[k];gp.was[k]=v;return v===!!w?0:v?1:-1},f=hit('f',0,7),g=hit('g',1,2,6),go=hit('p',9);
  if(go>0)setPlay(!playing);if(!playing){gp.on=false;return}evT=n;
- const[x,y]=p.axes;if(gp.on||Math.hypot(x,y)>.5)steer(gp,Math.atan2(x,-y),Math.hypot(x,y)>(gp.on?.35:.5),ctl()==='flick');
+ const[x,y]=p.axes;if(gp.on||Math.hypot(x,y)>.5)steer(gp,Math.atan2(x,-y),Math.hypot(x,y)>(gp.on?.35:.5),pushing());
  if(f>0)fireKey();if(f<0)S.fire=false;if(g>0)grab()}
 const K={ArrowLeft:'bl',KeyA:'bl',ArrowRight:'br',KeyD:'br',Space:'bf',ArrowUp:'bf',KeyW:'bf',ArrowDown:'bg',KeyS:'bg',KeyE:'bg'};
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,select,textarea'))return;
