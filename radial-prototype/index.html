@@ -72,7 +72,8 @@ h1{font-size:clamp(24px,4vw,34px)}
  .phone{display:block}
  .game{display:flex;flex-direction:column;gap:6px;height:100vh;height:100svh;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));-webkit-user-select:none;user-select:none}
  #play>.game{max-width:none}
- .playing .game{touch-action:none}
+ body.playing,.playing :is(main,#play,.game,.tr,#dev,#roll,#tune){touch-action:none} /* no scrolling mid-game; pause to scroll. Never call scrollTo while this is on: iOS then moves the touch areas but not the picture */
+ body.playing{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
  .game h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .top{flex-wrap:nowrap;gap:6px}.top select{flex:1 1 90px;padding:6px;font-size:16px}
  .top .phone{padding:8px 10px}
@@ -586,13 +587,19 @@ for(const t of['pointerdown','keydown'])addEventListener(t,e=>{evT=e.timeStamp},
 /* The mini stick. It appears under your thumb and trails after it, so turning right round never takes more than a small move */
 let st=null;
 function stickOff(){if(st){steer(st,0,false,ctl()==='flick');st=null}const e=$('stick');e.className='';for(const v of['--x','--y','--dx','--dy'])e.style.removeProperty(v)}
-function stickMove(e){if(!st||e.pointerId!==st.id)return;const k=cfg.stick,b=$('stick').getBoundingClientRect();let x=e.clientX-st.x,y=e.clientY-st.y;const r=Math.hypot(x,y);
+function stickMove(e){if(!st||e.pointerId!==st.id)return;if(e.type==='pointermove'&&!e.buttons){stickOff();return}const k=cfg.stick,b=$('stick').getBoundingClientRect();let x=e.clientX-st.x,y=e.clientY-st.y;const r=Math.hypot(x,y);
  if(r>k){st.x+=x*(1-k/r);st.y+=y*(1-k/r);x*=k/r;y*=k/r}
  const on=r>k*(st.on?.3:.45),z=$('stick').style;if(playing){evT=e.timeStamp;steer(st,Math.atan2(x,-y),on,ctl()==='flick')}
  z.setProperty('--x',st.x-b.left+'px');z.setProperty('--y',st.y-b.top+'px');z.setProperty('--dx',x+'px');z.setProperty('--dy',y+'px');$('stick').className='on'+(on?' push':'')}
-$('stick').addEventListener('pointerdown',e=>{e.preventDefault();if(st)return;if(!playing&&!S.dead&&!S.started)setPlay(true);try{$('stick').setPointerCapture(e.pointerId)}catch{}st={id:e.pointerId,x:e.clientX,y:e.clientY,on:false};stickMove(e)});
+$('stick').addEventListener('pointerdown',e=>{e.preventDefault();if(st)stickOff();if(!playing&&!S.dead&&!S.started)setPlay(true);try{$('stick').setPointerCapture(e.pointerId)}catch{}st={id:e.pointerId,touch:e.pointerType==='touch',x:e.clientX,y:e.clientY,on:false};stickMove(e)});
 $('stick').addEventListener('pointermove',stickMove);$('stick').addEventListener('contextmenu',e=>e.preventDefault());
 for(const u of['pointerup','pointercancel','lostpointercapture'])$('stick').addEventListener(u,e=>{if(st&&e.pointerId===st.id)stickOff()});
+/* iPhones sometimes never say that a finger was lifted. So whenever any touch starts or ends, look at which fingers are really down and let go of the rest */
+for(const t of['touchstart','touchend','touchcancel'])addEventListener(t,e=>{
+ if(st?.touch&&![...e.touches].some(f=>$('stick').contains(f.target)))stickOff();
+ if(!e.touches.length){S.hold=0;S.fire=false;if(swapFrom){if(swapUsed)setAct(swapFrom);swapFrom=''}}},{capture:true,passive:true});
+/* two quick touches would otherwise count as a double tap, and iPhones start selecting text */
+for(const q of['.pad','#field'])document.querySelector(q).addEventListener('touchstart',e=>{if(playing&&e.cancelable)e.preventDefault()},{passive:false});
 /* A real gamepad works with any control choice: left stick aims, A or right trigger shoots, X, B or left trigger grabs, Start pauses */
 const gp={on:false,was:{}};
 function gamepad(n){let p;try{p=[...navigator.getGamepads()].find(p=>p&&p.connected&&p.axes.length>1)}catch{}if(!p)return;
@@ -608,7 +615,7 @@ addEventListener('keyup',e=>{const k=K[e.code];if(k==='bf')S.fire=false;if(k==='
 /* after a mouse or finger uses a control, hand the keyboard back to the game */
 addEventListener('pointerup',e=>{const t=e.target;if(t.matches?.('input[type=range],input[type=checkbox],button'))setTimeout(()=>t.blur(),0)});
 $('tune').addEventListener('change',e=>{if(e.target.tagName==='SELECT')e.target.blur()});
-addEventListener('blur',()=>{S.hold=0;S.fire=false});
+addEventListener('blur',()=>{stickOff();S.hold=0;S.fire=false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)setPlay(false)});
 /* ?bot in the address: the game plays itself */
 const bot=new URLSearchParams(location.search).has('bot');let botT=0;
