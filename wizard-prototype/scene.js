@@ -1,6 +1,7 @@
 /* Everything you see. The mountain is drawn once with its blur baked in, so phones only draw the fight itself each frame. */
 import * as THREE from 'three';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {TAU,SHIELD_R,SHIELD_W} from './game.js';
 const {sin,cos,abs,min,max,PI,hypot}=Math,V=(x,y,z)=>new THREE.Vector3(x,y,z),C=(...a)=>new THREE.Color(...a);
 const ELEV=50*PI/180,FOOT=-1.42,MOON=V(-.55,1,-.62).normalize();
@@ -152,7 +153,7 @@ class Pool{constructor(scene,geo,mat,n,attrs){this.g=geo;this.m=new THREE.Instan
 
 const PURPLE=[.62,.1,1.9],FIRE=[2.4,.62,.06],GOLD=[1.7,.85,.06];
 
-export function createView(canvas){
+export function createView(canvas,{simple=false}={}){
  const R=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});R.outputColorSpace=THREE.LinearSRGBColorSpace;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.autoClear=false;
  const scene=new THREE.Scene(),back=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,1,220);
  function lights(s,shadow){const d=new THREE.DirectionalLight(0xbfd4ff,3.6);d.position.copy(MOON).multiplyScalar(24);s.add(d,d.target,new THREE.HemisphereLight(0x3b5aa8,0x120a24,.55));
@@ -192,6 +193,18 @@ export function createView(canvas){
   const sl=lathe([[.13,0],[.15,.18],[.18,.42],[.27,.68],[.33,.74]],40,(a,t)=>t*.06*sin(a*6)+(sin(a)>0?t*t*.0:0));sl.rotateZ(-PI/2);{const p=sl.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);if(y<0)p.setY(i,y*(1+x*x*1.5))}sl.computeVertexNormals()}
   add(g,sl,dress(st,'transformed.y+=smoothstep(.2,.75,position.x)*.03*sin(uT*4.+position.z*8.);'));
   const h=add(g,new THREE.SphereGeometry(.085,14,10),new THREE.MeshStandardMaterial({color:0xb98f7c,roughness:.7}));h.position.x=.8;h.scale.set(1.35,.75,1);lean.add(g);return{g,s,h,q:new THREE.Quaternion(),k:0}});
+ /* The modelled wizard. Parts are matched by name, so a new wizard.glb with the same names drops straight in */
+ const ready=simple?Promise.resolve():new GLTFLoader().loadAsync('./wizard.glb').then(({scene:f})=>{const part={};f.updateMatrixWorld(true);f.traverse(o=>{if(o.isMesh)part[o.name||o.parent.name]=o});
+  for(const n of['robe','hood','face','sleeve_l','sleeve_r','hand_l','hand_r'])if(!part[n])throw Error('wizard.glb has no part called '+n);
+  const hoodArt=art(1024,512,(x,gold,mask,w,h)=>{x.fillStyle=mask?'#000':'#7219ac';x.fillRect(0,0,w,h);x.fillStyle=x.strokeStyle=gold;line(x,w,16,20);line(x,w,36,4);line(x,w,92,6);line(x,w,102,2);x.lineWidth=5;runes(x,w,64,18,26,5);
+   for(let i=0;i<20;i++){const c=i*w/20+w/40;x.beginPath();x.moveTo(c-22,108);x.quadraticCurveTo(c-8,130,c,158);x.quadraticCurveTo(c+8,130,c+22,108);x.lineWidth=3;x.stroke()}for(let i=0;i<46;i++)star(x,h3(i,4,2)*w,180+h3(i,5,2)*300,4+h3(i,6,2)*8,4,.3)});
+  const plain=art(8,8,(x,g,mask,w,h)=>{x.fillStyle=mask?'#000':'#6d17a8';x.fillRect(0,0,w,h)}),vc=m=>{m.vertexColors=true;return m},solid=(c,o)=>vc(moonlit(new THREE.MeshStandardMaterial({color:c,roughness:.7,...o}),{rim:.6}));
+  const flap='transformed.y+=smoothstep(.2,.75,position.x)*.03*sin(uT*4.+position.z*8.)*smoothstep(.1,-.4,position.y);',capeW='float an=atan(position.z,position.x);float k=smoothstep(.62,.25,position.y);transformed.xz*=1.+k*(.03*sin(an*6.+uT*3.)+uC*.16);transformed.y+=k*uC*.1;';
+  const skin=solid(0xc89878,{emissive:0x5a2c1c,emissiveIntensity:.5}),sl=vc(dress(st,flap)),M={robe:vc(dress(ra,WAVE)),cape:vc(dress(ra,capeW)),hood:vc(dress(hoodArt,'')),cowl:vc(dress(plain,'')),sleeve_l:sl,sleeve_r:sl,face:skin,hand_l:skin,hand_r:skin,beard:solid(0xf2f2f6,{roughness:.85,emissive:0x34343c,emissiveIntensity:1,side:THREE.DoubleSide}),gold:solid(0xffb52e,{metalness:.8,roughness:.32,emissive:0x8a5205,emissiveIntensity:.4}),eyes:new THREE.MeshBasicMaterial({color:C(2.6,1.7,4.5)})};
+  for(const o of[...lean.children])if(!arms.some(a=>a.g===o))lean.remove(o);for(const a of arms)a.g.clear();
+  for(const n in part){const g=part[n].geometry.clone().applyMatrix4(part[n].matrixWorld),u=g.attributes.uv;if(u)for(let i=0;i<u.count;i++){u.setXY(i,u.getX(i)+(n==='robe'?.21:0),1-u.getY(i))}const ao=g.attributes.color;if(ao)g.setAttribute('color',new THREE.Float32BufferAttribute(Array.from({length:ao.count*3},(_,i)=>.42+.58*ao.getX(i/3|0)),3));const o=new THREE.Mesh(g,M[n]||skin),arm=arms.find(a=>n.endsWith(a.s>0?'_r':'_l')&&/^(sleeve|hand)/.test(n));
+   o.castShadow=o.receiveShadow=n!=='eyes';(arm?arm.g:lean).add(o)}
+  for(const a of arms){a.h=new THREE.Object3D();a.h.position.set(.95,.03,0);a.g.add(a.h)}}).catch(e=>console.warn('Using the simple wizard:',e.message));
  const hl=new THREE.PointLight(0x9a4dff,0,7,1.6),fl=new THREE.PointLight(0xff7a22,0,8,1.6);scene.add(hl,fl);
 
  /* ---- dragons, energy, eagle, shields ---- */
@@ -275,7 +288,7 @@ export function createView(canvas){
   /* wizard */
   const H=g.hand,k=max(H.l.k,H.r.k);uC.value+=((k>.5?k:0)-uC.value)*min(1,dt*(k>.5?30:6));wiz.rotation.y=-g.face;lean.rotation.z=-uC.value*.1+.02*sin(t*1.3);lean.position.y=.02*sin(t*1.7);wiz.visible=!(g.inv>0&&!g.over&&g.inv%.2<.07);
   if(g.over){lean.scale.y+=(.25-lean.scale.y)*min(1,dt*3)}else lean.scale.y=1;
-  for(const a of arms){const h=a.s>0?H.r:H.l,on=h.on||h.k>0,w=wrapA(h.a-g.face);dir.set(cos(w),on?.02:-.75,sin(w));if(!on)dir.set(.55,-.62,a.s*.75);if(g.mode==='shield'&&a.s<0&&on)dir.y=.15;dir.normalize();Q.setFromUnitVectors(X,dir);a.q.slerp(Q,min(1,dt*22));a.g.quaternion.copy(a.q);a.k+=(h.k-a.k)*min(1,dt*35);a.g.scale.set(1+a.k*.28-(on&&h.k<.5?.12*(1-h.k):0),1,1)}
+  for(const a of arms){const h=a.s>0?H.r:H.l,on=h.on||h.k>0,w=wrapA(h.a-g.face);dir.set(cos(w),on?.02:-.75,sin(w));if(!on)dir.set(.55,-.62,a.s*.75);if(g.mode==='shield'&&a.s<0&&on)dir.y=.15;dir.normalize();Q.setFromEuler(E.set(0,-Math.atan2(dir.z,dir.x),Math.asin(dir.y),'YZX'));E.order='YXZ';a.q.slerp(Q,min(1,dt*22));a.g.quaternion.copy(a.q);a.k+=(h.k-a.k)*min(1,dt*35);a.g.scale.set(1+a.k*.28-(on&&h.k<.5?.12*(1-h.k):0),1,1)}
   hl.intensity=(g.shots.length?9:3)+uC.value*11+(g.shield.on?10:0);{const s=g.shots[g.shots.length-1];hl.position.set(cos(g.face)*1.7,1.1,sin(g.face)*1.7);if(s&&s.t<.12)hl.position.set(s.x*1.5,.9,s.y*1.5)}
   for(const a of arms){const h=a.s>0?H.r:H.l;if(g.over)break;a.h.getWorldPosition(dir);orbAt(dir.x,dir.y+.06,dir.z,.07+.09*h.k+(h.on?.04:0),PURPLE,a.s+2);if(Math.random()<dt*14)spark(dir.x,dir.y,dir.z,rnd(.4),.5,rnd(.4),.5,.16,[.7,.2,1.8])}
   /* dragons */
@@ -314,4 +327,4 @@ export function createView(canvas){
  const wrapA=a=>{a=(a+PI)%TAU;return(a<0?a+TAU:a)-PI};
  /* prepare every effect up front, so the first shield or eagle does not make a phone stutter */
  {const hid=[];scene.traverse(o=>{if(!o.visible){hid.push(o);o.visible=true}});place(20);cam.updateMatrixWorld();R.setRenderTarget(main);R.compile(scene,cam);R.render(scene,cam);R.setRenderTarget(null);for(const o of hid)o.visible=false}
- return{resize,rim,event,draw,get ratio(){return pr},info:R.info,scene,lean}}
+ return{ready,resize,rim,event,draw,get ratio(){return pr},info:R.info,scene,lean}}

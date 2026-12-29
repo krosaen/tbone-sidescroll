@@ -5,3 +5,6 @@ squirrel-studies/refs/
 # Only game code is public: notes and tool config stay local
 *.md
 .claude/
+
+# Model source files stay local; the game only needs the .glb
+wizard-prototype/blender/

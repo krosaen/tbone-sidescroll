@@ -58,7 +58,7 @@ let cfg={c:'cast',pace:'1',snd:true,best:{}};try{Object.assign(cfg,JSON.parse(lo
 if(['cast','shield'].includes(Q.get('c')))cfg.c=Q.get('c');if(!['cast','shield'].includes(cfg.c))cfg.c='cast';if(!['.8','1','1.25'].includes(cfg.pace))cfg.pace='1';if(typeof cfg.best!=='object'||!cfg.best)cfg.best={};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
 if(['1','2','3'].includes(Q.get('wave')))$('wave').value=Q.get('wave');$('pace').value=cfg.pace;$('snd').checked=cfg.snd;snd.setSound(cfg.snd);
-const view=createView($('c')),isBot=Q.has('bot');let g,playing=false,started=false;const inp={l:{on:false,a:Math.PI},r:{on:false,a:0}};
+const view=createView($('c'),{simple:Q.get('look')==='simple'}),isBot=Q.has('bot');let g,playing=false,started=false;const inp={l:{on:false,a:Math.PI},r:{on:false,a:0}};
 function fresh(){g=createGame({mode:cfg.c,rim:view.rim,wave:+$('wave').value,pace:+cfg.pace});started=false;hud()}
 /* ---- card ---- */
 function card(){const over=g.over;$('ttl').textContent=over?'The dragons win':started?'Paused':'Wizard on the Peak';
@@ -101,7 +101,7 @@ function frame(n){requestAnimationFrame(frame);const real=Math.min(.1,(n-last)/1
   for(const e of g.ev){view.event(e);snd.play(e);if(e.type==='wave')say(NAMES[e.kind]);if(e.type==='upgrade')say(e.name);if(e.type==='squeeze')say('The ring is closing!');if(e.type==='over'){ended=1.6;if(!isBot&&g.score>(cfg.best[cfg.c]||0)){cfg.best[cfg.c]=g.score;save()}}}g.ev.length=0;hud();
   if(ended>0&&(ended-=real)<=0)setPlay(false)}
  view.draw(g,playing?real:real*.25,real)}
-size();fresh();card();$('go').disabled=false;$('pause').style.visibility='hidden';if(isBot)setPlay(true);requestAnimationFrame(frame);
+await view.ready;size();fresh();card();$('go').disabled=false;$('pause').style.visibility='hidden';if(isBot)setPlay(true);requestAnimationFrame(frame);
 globalThis.wizardDebug={get g(){return g},inp,view,snd,setPlay};
 </script>
 </body>
