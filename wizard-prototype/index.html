@@ -43,7 +43,7 @@ h1{margin:0 0 2px;font-size:24px}.box p{margin:.35em 0;color:var(--dim);font-siz
 <div id="card"><div class="box"><h1 id="ttl">Wizard on the Peak</h1><p id="sub">Loading…</p>
 <div class="pick" role="group" aria-label="Controls"><button data-c="cast"><b>Two hands</b><span>Each stick throws spheres. Same way = one big one.</span></button><button data-c="shield"><b>Hand and shield</b><span>Left shields, right throws. Same way = parry.</span></button></div>
 <p id="tip"></p><p class="keys">Keyboard: W A S D is the left hand, arrow keys the right. P pauses. A gamepad works too.</p>
-<div class="row"><label>Start at <select id="wave"><option value="1">1: Swarm</option><option value="2">2: Ring</option><option value="3">3: Racer</option></select></label><label>Speed <select id="pace"><option value=".8">Slower</option><option value="1">Normal</option><option value="1.25">Faster</option></select></label><label><input type="checkbox" id="snd" checked> Sound</label></div>
+<div class="row"><label>Start at <select id="wave"><option value="1">1: Swarm</option><option value="2">2: Ring</option><option value="3">3: Racer</option></select></label><label>Speed <select id="pace"><option value=".8">Slower</option><option value="1">Normal</option><option value="1.25">Faster</option></select></label><label>Wizard <select id="look"></select></label><label><input type="checkbox" id="snd" checked> Sound</label></div>
 <button id="go" disabled>Play</button></div></div>
 <script>
 function trouble(m){if(window.wizardDebug)return;document.getElementById('sub').textContent='This phone or browser could not start the game: '+m}
@@ -51,14 +51,17 @@ addEventListener('error',e=>trouble(e.message||'a file did not load. Check the c
 </script>
 <script type="module">
 import {createGame,bot,UPGRADES,wrap} from './game.js';
-import {createView,SQUASH} from './scene.js';
+import {createView,SQUASH,LOOKS} from './scene.js';
 import * as snd from './audio.js';
 const $=i=>document.getElementById(i),Q=new URLSearchParams(location.search),KEY='wizard-peak';
-let cfg={c:'cast',pace:'1',snd:true,best:{}};try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)))}catch{}
+let cfg={look:'sketch',c:'cast',pace:'1',snd:true,best:{}};try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)))}catch{}
 if(['cast','shield'].includes(Q.get('c')))cfg.c=Q.get('c');if(!['cast','shield'].includes(cfg.c))cfg.c='cast';if(!['.8','1','1.25'].includes(cfg.pace))cfg.pace='1';if(typeof cfg.best!=='object'||!cfg.best)cfg.best={};
+if(Object.hasOwn(LOOKS,Q.get('look')||''))cfg.look=Q.get('look');if(!Object.hasOwn(LOOKS,cfg.look))cfg.look='sketch';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
-if(['1','2','3'].includes(Q.get('wave')))$('wave').value=Q.get('wave');$('pace').value=cfg.pace;$('snd').checked=cfg.snd;snd.setSound(cfg.snd);
-const view=createView($('c'),{simple:Q.get('look')==='simple'}),isBot=Q.has('bot');let g,playing=false,started=false;const inp={l:{on:false,a:Math.PI},r:{on:false,a:0}};
+if(['1','2','3'].includes(Q.get('wave')))$('wave').value=Q.get('wave');$('pace').value=cfg.pace;for(const k in LOOKS)$('look').add(new Option(LOOKS[k].name,k,false,k===cfg.look));
+$('look').onchange=e=>{cfg.look=e.target.value;save();Q.set('look',cfg.look);Q.set('c',cfg.c);Q.set('wave',$('wave').value);location.search=Q};
+$('snd').checked=cfg.snd;snd.setSound(cfg.snd);
+const view=createView($('c'),{look:cfg.look}),isBot=Q.has('bot');let g,playing=false,started=false;const inp={l:{on:false,a:Math.PI},r:{on:false,a:0}};
 function fresh(){g=createGame({mode:cfg.c,rim:view.rim,wave:+$('wave').value,pace:+cfg.pace});started=false;hud()}
 /* ---- card ---- */
 function card(){const over=g.over;$('ttl').textContent=over?'The dragons win':started?'Paused':'Wizard on the Peak';

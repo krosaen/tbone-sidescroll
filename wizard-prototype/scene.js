@@ -153,7 +153,9 @@ class Pool{constructor(scene,geo,mat,n,attrs){this.g=geo;this.m=new THREE.Instan
 
 const PURPLE=[.62,.1,1.9],FIRE=[2.4,.62,.06],GOLD=[1.7,.85,.06];
 
-export function createView(canvas,{simple=false}={}){
+/* Every wizard stays selectable. shoulder: height the arms turn from; fold: at rest the elbows go out and the hands meet in front */
+export const LOOKS={sketch:{name:'Dark, with tendrils',file:'./wizard-sketch.glb',shoulder:.66,fold:true},bearded:{name:'White beard',file:'./wizard.glb',shoulder:.5},simple:{name:'Simple stand-in',shoulder:.5}};
+export function createView(canvas,{look='sketch'}={}){const L=LOOKS[look];
  const R=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});R.outputColorSpace=THREE.LinearSRGBColorSpace;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.autoClear=false;
  const scene=new THREE.Scene(),back=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,1,220);
  function lights(s,shadow){const d=new THREE.DirectionalLight(0xbfd4ff,3.6);d.position.copy(MOON).multiplyScalar(24);s.add(d,d.target,new THREE.HemisphereLight(0x3b5aa8,0x120a24,.55));
@@ -189,18 +191,25 @@ export function createView(canvas,{simple=false}={}){
   const face=new THREE.Mesh(new THREE.SphereGeometry(.2,20,16),new THREE.MeshStandardMaterial({color:0x05020a,roughness:1}));face.position.set(.08,.96,0);face.scale.set(.7,1.1,1);lean.add(face);
   const eye=new THREE.MeshBasicMaterial({color:C(2.6,1.7,4.5)});for(const k of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.03,10,8),eye);e.position.set(.215,1,k*.075);e.scale.set(.7,.7,1.3);lean.add(e)}
   /* beard */const bg=new THREE.ConeGeometry(.15,.62,20,10),q=bg.attributes.position;for(let i=0;i<q.count;i++){const a=Math.atan2(q.getZ(i),q.getX(i)),r=1+.13*sin(a*7+q.getY(i)*9);q.setXYZ(i,q.getX(i)*r*.62,q.getY(i),q.getZ(i)*r)}bg.computeVertexNormals();bg.rotateX(PI);bg.rotateZ(.42);bg.translate(.33,.64,0);add(lean,bg,moonlit(new THREE.MeshStandardMaterial({color:0xcfd3e6,roughness:.8}),{rim:.9}))}
- const st=sleeveArt(),arms=['l','r'].map(k=>{const s=k==='r'?1:-1,g=new THREE.Group();g.position.set(0,.5,s*.24);
+ const st=sleeveArt(),arms=['l','r'].map(k=>{const s=k==='r'?1:-1,g=new THREE.Group();g.position.set(0,L.shoulder,s*.24);
   const sl=lathe([[.13,0],[.15,.18],[.18,.42],[.27,.68],[.33,.74]],40,(a,t)=>t*.06*sin(a*6)+(sin(a)>0?t*t*.0:0));sl.rotateZ(-PI/2);{const p=sl.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);if(y<0)p.setY(i,y*(1+x*x*1.5))}sl.computeVertexNormals()}
   add(g,sl,dress(st,'transformed.y+=smoothstep(.2,.75,position.x)*.03*sin(uT*4.+position.z*8.);'));
-  const h=add(g,new THREE.SphereGeometry(.085,14,10),new THREE.MeshStandardMaterial({color:0xb98f7c,roughness:.7}));h.position.x=.8;h.scale.set(1.35,.75,1);lean.add(g);return{g,s,h,q:new THREE.Quaternion(),k:0}});
+  const h=add(g,new THREE.SphereGeometry(.085,14,10),new THREE.MeshStandardMaterial({color:0xb98f7c,roughness:.7}));h.position.x=.8;h.scale.set(1.35,.75,1);lean.add(g);return{g,s,h,q:new THREE.Quaternion(),k:0,f:1,bend:{value:new THREE.Vector4(0,0,0,1)}}});
  /* The modelled wizard. Parts are matched by name, so a new wizard.glb with the same names drops straight in */
- const ready=simple?Promise.resolve():new GLTFLoader().loadAsync('./wizard.glb').then(({scene:f})=>{const part={};f.updateMatrixWorld(true);f.traverse(o=>{if(o.isMesh)part[o.name||o.parent.name]=o});
-  for(const n of['robe','hood','face','sleeve_l','sleeve_r','hand_l','hand_r'])if(!part[n])throw Error('wizard.glb has no part called '+n);
+ const ready=!L.file?Promise.resolve():new GLTFLoader().loadAsync(L.file).then(({scene:f})=>{const part={};f.updateMatrixWorld(true);f.traverse(o=>{if(o.isMesh)part[o.name||o.parent.name]=o});
+  for(const n of['robe','hood','face','sleeve_l','sleeve_r','hand_l','hand_r'])if(!part[n])throw Error(L.file+' has no part called '+n);
   const hoodArt=art(1024,512,(x,gold,mask,w,h)=>{x.fillStyle=mask?'#000':'#7219ac';x.fillRect(0,0,w,h);x.fillStyle=x.strokeStyle=gold;line(x,w,16,20);line(x,w,36,4);line(x,w,92,6);line(x,w,102,2);x.lineWidth=5;runes(x,w,64,18,26,5);
    for(let i=0;i<20;i++){const c=i*w/20+w/40;x.beginPath();x.moveTo(c-22,108);x.quadraticCurveTo(c-8,130,c,158);x.quadraticCurveTo(c+8,130,c+22,108);x.lineWidth=3;x.stroke()}for(let i=0;i<46;i++)star(x,h3(i,4,2)*w,180+h3(i,5,2)*300,4+h3(i,6,2)*8,4,.3)});
   const plain=art(8,8,(x,g,mask,w,h)=>{x.fillStyle=mask?'#000':'#6d17a8';x.fillRect(0,0,w,h)}),vc=m=>{m.vertexColors=true;return m},solid=(c,o)=>vc(moonlit(new THREE.MeshStandardMaterial({color:c,roughness:.7,...o}),{rim:.6}));
   const flap='transformed.y+=smoothstep(.2,.75,position.x)*.03*sin(uT*4.+position.z*8.)*smoothstep(.1,-.4,position.y);',capeW='float an=atan(position.z,position.x);float k=smoothstep(.62,.25,position.y);transformed.xz*=1.+k*(.03*sin(an*6.+uT*3.)+uC*.16);transformed.y+=k*uC*.1;';
-  const skin=solid(0xc89878,{emissive:0x5a2c1c,emissiveIntensity:.5}),sl=vc(dress(st,flap)),M={robe:vc(dress(ra,WAVE)),cape:vc(dress(ra,capeW)),hood:vc(dress(hoodArt,'')),cowl:vc(dress(plain,'')),sleeve_l:sl,sleeve_r:sl,face:skin,hand_l:skin,hand_r:skin,beard:solid(0xf2f2f6,{roughness:.85,emissive:0x34343c,emissiveIntensity:1,side:THREE.DoubleSide}),gold:solid(0xffb52e,{metalness:.8,roughness:.32,emissive:0x8a5205,emissiveIntensity:.4}),eyes:new THREE.MeshBasicMaterial({color:C(2.6,1.7,4.5)})};
+  const dark=L.fold,bendV=`{float w=smoothstep(.2,.52,position.x);vec4 q=normalize(mix(vec4(0.,0.,0.,1.),uQ,w));vec3 p=transformed-vec3(.4,0.,0.);transformed=vec3(.4,0.,0.)+p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);}`;
+  const armCloth=(m,a)=>{if(!dark)return m;const o=m.onBeforeCompile;m.onBeforeCompile=s=>{o(s);s.uniforms.uQ=a.bend;s.vertexShader='uniform vec4 uQ;\n'+s.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+   {float w=smoothstep(.2,.52,position.x);vec4 q=normalize(mix(vec4(0.,0.,0.,1.),uQ,w));objectNormal+=2.*cross(q.xyz,cross(q.xyz,objectNormal)+q.w*objectNormal);}`)};const k=m.customProgramCacheKey;m.customProgramCacheKey=()=>'arm'+k();return m};
+  const tailArt=dark&&art(1024,256,(x,gold,mask,w,h)=>{if(mask){x.fillStyle='#000';x.fillRect(0,0,w,h)}else{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#9a2fd6');g.addColorStop(.5,'#5a129a');g.addColorStop(1,'#8a24c4');x.fillStyle=g;x.fillRect(0,0,w,h)}x.fillStyle=x.strokeStyle=gold;line(x,w,8,10);line(x,w,h-8,10);line(x,w,26,3);line(x,w,h-26,3);
+   const p=[];for(let i=0;i<=96;i++)p.push([i*w/96,h/2+sin(i/96*TAU*3)*34]);x.lineWidth=6;x.beginPath();p.forEach((q,i)=>x[i?'lineTo':'moveTo'](...q));x.stroke();for(let i=0;i<12;i++)star(x,(i+.5)*w/12,h/2-sin((i+.5)/12*TAU*3)*34,12,4,.3)});
+  const tailW=`float rr=length(position.xz),an=atan(position.z,position.x);float k=smoothstep(.3,1.05,rr);transformed.y+=k*(.07*sin(uT*2.3-rr*5.+an*2.)+uC*.1);transformed.xz*=1.+k*(.05*sin(uT*1.7+an*3.)+uC*.14);float tw=k*.09*sin(uT*1.3+position.y*3.);transformed.xz=mat2(cos(tw),sin(tw),-sin(tw),cos(tw))*transformed.xz;`;
+  const skin=dark?solid(0x5a12b8,{emissive:0x2a0670,emissiveIntensity:.8}):solid(0xc89878,{emissive:0x5a2c1c,emissiveIntensity:.5}),sleeve=a=>armCloth(vc(dress(st,flap+(dark?bendV:''))),a),palm=a=>dark?armCloth(vc(moonlit(new THREE.MeshStandardMaterial({color:0x8a4be0,roughness:.6,emissive:0x2a0670,emissiveIntensity:.6}),{rim:.8,vert:bendV})),a):skin;
+  const M={robe:vc(dress(ra,WAVE)),tails:dark&&vc(dress(tailArt,tailW)),sash:dark&&solid(0xd3bff2,{emissive:0x4a3a78,emissiveIntensity:.6}),cape:vc(dress(ra,capeW)),hood:vc(dress(hoodArt,'')),cowl:vc(dress(plain,'')),sleeve_l:sleeve(arms[0]),sleeve_r:sleeve(arms[1]),face:skin,hand_l:palm(arms[0]),hand_r:palm(arms[1]),beard:dark?solid(0x0a0514,{roughness:.55}):solid(0xf2f2f6,{roughness:.85,emissive:0x34343c,emissiveIntensity:1,side:THREE.DoubleSide}),gold:solid(0xffb52e,{metalness:.8,roughness:.32,emissive:0x8a5205,emissiveIntensity:.4}),eyes:new THREE.MeshBasicMaterial({color:C(2.6,1.7,4.5)})};
   for(const o of[...lean.children])if(!arms.some(a=>a.g===o))lean.remove(o);for(const a of arms)a.g.clear();
   for(const n in part){const g=part[n].geometry.clone().applyMatrix4(part[n].matrixWorld),u=g.attributes.uv;if(u)for(let i=0;i<u.count;i++){u.setXY(i,u.getX(i)+(n==='robe'?.21:0),1-u.getY(i))}const ao=g.attributes.color;if(ao)g.setAttribute('color',new THREE.Float32BufferAttribute(Array.from({length:ao.count*3},(_,i)=>.42+.58*ao.getX(i/3|0)),3));const o=new THREE.Mesh(g,M[n]||skin),arm=arms.find(a=>n.endsWith(a.s>0?'_r':'_l')&&/^(sleeve|hand)/.test(n));
    o.castShadow=o.receiveShadow=n!=='eyes';(arm?arm.g:lean).add(o)}
@@ -282,13 +291,15 @@ export function createView(canvas,{simple=false}={}){
   if(e.type==='eagle'){ring(x,z,2.4,[.8,.2,2.2],.6);burst(x,z,50,5,.36,[.9,.25,2.4],.9)}
   if(e.type==='upgrade'){ring(0,0,3.2,[.9,.35,2.4],.9);ring(0,0,1.8,[1.8,1.4,2.6],.5);for(let i=0;i<70;i++){const a=Math.random()*TAU,r=.4+Math.random()*.7;spark(cos(a)*r,-1.2,sin(a)*r,-sin(a)*2,2+Math.random()*3.5,cos(a)*2,1,.3,[1,.4,2.4],-1)}}}
 
- const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(0,0,0,'YXZ'),S=V(1,1,1),X=V(1,0,0),M2=new THREE.Matrix4(),dir=V(0,0,0);let fire0=0;
+ const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Q2=new THREE.Quaternion(),E=new THREE.Euler(0,0,0,'YXZ'),S=V(1,1,1),X=V(1,0,0),M2=new THREE.Matrix4(),dir=V(0,0,0);let fire0=0;
  const orbAt=(x,y,z,r,col,seed)=>{M.compose(v3.set(x,y,z),Q.identity(),S.setScalar(r));eng.add(M,{aCol:col,aSeed:seed%9})};
  function draw(g,dt,real){T.value+=dt;const t=T.value;
   /* wizard */
   const H=g.hand,k=max(H.l.k,H.r.k);uC.value+=((k>.5?k:0)-uC.value)*min(1,dt*(k>.5?30:6));wiz.rotation.y=-g.face;lean.rotation.z=-uC.value*.1+.02*sin(t*1.3);lean.position.y=.02*sin(t*1.7);wiz.visible=!(g.inv>0&&!g.over&&g.inv%.2<.07);
   if(g.over){lean.scale.y+=(.25-lean.scale.y)*min(1,dt*3)}else lean.scale.y=1;
-  for(const a of arms){const h=a.s>0?H.r:H.l,on=h.on||h.k>0,w=wrapA(h.a-g.face);dir.set(cos(w),on?.02:-.75,sin(w));if(!on)dir.set(.55,-.62,a.s*.75);if(g.mode==='shield'&&a.s<0&&on)dir.y=.15;dir.normalize();Q.setFromEuler(E.set(0,-Math.atan2(dir.z,dir.x),Math.asin(dir.y),'YZX'));E.order='YXZ';a.q.slerp(Q,min(1,dt*22));a.g.quaternion.copy(a.q);a.k+=(h.k-a.k)*min(1,dt*35);a.g.scale.set(1+a.k*.28-(on&&h.k<.5?.12*(1-h.k):0),1,1)}
+  for(const a of arms){const h=a.s>0?H.r:H.l,on=h.on||h.k>0,w=wrapA(h.a-g.face);dir.set(cos(w),on?.02:-.75,sin(w));if(!on)L.fold?dir.set(.22,-.6,a.s*.78):dir.set(.55,-.62,a.s*.75);if(g.mode==='shield'&&a.s<0&&on)dir.y=.15;dir.normalize();Q.setFromEuler(E.set(0,-Math.atan2(dir.z,dir.x),Math.asin(dir.y),'YZX'));E.order='YXZ';a.q.slerp(Q,min(1,dt*22));a.g.quaternion.copy(a.q);if(L.fold){/* bend at the elbow: worked out in the arm's own frame, so it eases from hands-together to a straight throw */
+    a.f+=((on||g.over?0:1)-a.f)*min(1,dt*(on?24:7));dir.set(.5,-.34,-a.s*.8).normalize();Q.setFromEuler(E.set(0,-Math.atan2(dir.z,dir.x),Math.asin(dir.y),'YZX'));E.order='YXZ';Q.premultiply(Q2.copy(a.q).invert());if(Q.w<0)Q.set(-Q.x,-Q.y,-Q.z,-Q.w);Q2.identity().slerp(Q,a.f);a.bend.value.set(Q2.x,Q2.y,Q2.z,Q2.w);a.h.position.set(.55,.03,0).applyQuaternion(Q2);a.h.position.x+=.4}
+   a.k+=(h.k-a.k)*min(1,dt*35);a.g.scale.set(1+a.k*.28-(on&&h.k<.5?.12*(1-h.k):0),1,1)}
   hl.intensity=(g.shots.length?9:3)+uC.value*11+(g.shield.on?10:0);{const s=g.shots[g.shots.length-1];hl.position.set(cos(g.face)*1.7,1.1,sin(g.face)*1.7);if(s&&s.t<.12)hl.position.set(s.x*1.5,.9,s.y*1.5)}
   for(const a of arms){const h=a.s>0?H.r:H.l;if(g.over)break;a.h.getWorldPosition(dir);orbAt(dir.x,dir.y+.06,dir.z,.07+.09*h.k+(h.on?.04:0),PURPLE,a.s+2);if(Math.random()<dt*14)spark(dir.x,dir.y,dir.z,rnd(.4),.5,rnd(.4),.5,.16,[.7,.2,1.8])}
   /* dragons */
