@@ -18,10 +18,10 @@ const LEVELS=[
 const PER=4,INTRO=8,TRAVEL=4,STEP=(S.RIM-S.LINE)/TRAVEL,PERFECT=.06,GOOD=.13,LATE=.4,REACH=1.25;
 
 /* ---- settings ---- */
-const KEY='popup-proto-v1',cfg={look:'engraving',print:'none',cue:'hop',drift:4,bpm:100,offset:0,safe:false};
+const KEY='popup-proto-v1',cfg={look:'engraving',print:'none',cue:'hop',light:'count',drift:4,bpm:100,offset:0,safe:false};
 try{const o=JSON.parse(localStorage.getItem(KEY));for(const k in cfg)if(typeof o?.[k]===typeof cfg[k])cfg[k]=o[k]}catch{}
-for(const k of['look','print','cue'])if(q.get(k))cfg[k]=q.get(k);if(q.get('bpm'))cfg.bpm=+q.get('bpm');
-if(!PRINTS[cfg.print])cfg.print='none';if(!['hop','ring'].includes(cfg.cue))cfg.cue='hop';cfg.bpm=clamp(cfg.bpm||100,70,150);
+for(const k of['look','print','cue','light'])if(q.get(k))cfg[k]=q.get(k);if(q.get('bpm'))cfg.bpm=+q.get('bpm');
+if(!PRINTS[cfg.print])cfg.print='none';if(!['hop','ring'].includes(cfg.cue))cfg.cue='hop';if(!['count','two','fade'].includes(cfg.light))cfg.light='count';cfg.bpm=clamp(cfg.bpm||100,70,150);
 const mine={};for(const k of['hero','foe'])try{const v=localStorage.getItem(KEY+k);if(v)mine[k]=v}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
 
@@ -61,6 +61,10 @@ function place(f,b,now,dt){const u=f.note-b,a=S.laneAngle(f.lane);f.lag*=Math.ex
  f.x=Math.sin(a)*r;f.z=Math.cos(a)*r;const s=S.side(f.x,f.z);if(Math.abs(s)>.12||!f.face)f.face=s>0?-1:1;
  f.fig.set({x:f.x,z:f.z,y,up,art,face:f.face,fade,squash:!f.out&&u<TRAVEL&&u>0&&cfg.cue==='hop'&&hop(u).y<.01?.95+.05*clamp((Math.ceil(u)-u)*5):1,tint:f.hp<2&&!f.out?.72:1});return true}
 
+/* amber on the beat before, green on the beat for as long as a tap still counts as on the beat */
+function light(f,u,ready,fill,go){const l=f.lane,late=-u*60/G.bpm;if(u>1||late>GOOD+.12)return;
+ if(u>0){ready[l]=1;if(cfg.light==='count')fill[l]=Math.max(fill[l],1-u)}else go[l]=Math.max(go[l],1-clamp((late-GOOD)/.12))}
+
 function frame(){requestAnimationFrame(frame);const now=performance.now(),dt=clamp((now-last)/1000,0,.1);last=now;if(!L||!G)return;M.sync();
  if(playing&&!bot&&M.exists()&&!M.on()&&now-woke>1500)pause();
  const s=clockAt(now),b=beatOf(s);
@@ -69,16 +73,16 @@ function frame(){requestAnimationFrame(frame);const now=performance.now(),dt=cla
   for(const c of G.calls||[])if(!c.done&&b>=c.at){c.done=true;G.level=c.lv;if(c.lv&&G.hearts<5)G.hearts++;$('title').textContent=c.name;$('title').className='';void $('title').offsetWidth;$('title').className='on';hud()}
   if(bot)think(b,s);
   for(const f of G.foes)if(!f.out&&playing&&b>f.note+LATE)miss(f)}
- const glow=Array(S.LANES).fill(0);
+ const glow=Array(S.LANES).fill(0),ready=[...glow],fill=[...glow],go=[...glow];
  G.foes=G.foes.filter(f=>{if(!f.out&&b<f.born){f.fig.g.visible=f.fig.s.visible=false;return true}f.fig.g.visible=f.fig.s.visible=true;const ok=place(f,b,now,dt);if(!ok){f.fig.gone();return false}
-  if(!f.out){const u=f.note-b;if(u<1){const v=u>0?.75*(1-u)**2:1;glow[f.lane]=Math.max(glow[f.lane],v)}
+  if(!f.out){const u=f.note-b;if(cfg.light==='fade'){if(u<1){const v=u>0?.75*(1-u)**2:1;glow[f.lane]=Math.max(glow[f.lane],v)}}else light(f,u,ready,fill,go)
    if(cfg.cue==='ring'&&u<2){const a=S.laneAngle(f.lane);S.ring(Math.sin(a)*S.LINE,Math.cos(a)*S.LINE,.2+Math.max(0,u)*.42,u<.12?'#ffffff':L.glow,clamp((2-u)*2))}}
   return true});
  G.glow=G.glow.map((v,i)=>glow[i]>v?glow[i]:Math.max(glow[i],v-dt*5));G.hurt=G.hurt.map(v=>v*Math.exp(-dt*5));
  const ph=b-Math.floor(b),pulse=playing?(1-ph)**2:0;let hx=0,hz=0,art=L.hero[0],sq=1+.05*pulse;
  if(G.punch){const t=(now-G.punch.t)/1000,k=Math.sin(Math.PI*clamp(t/.2));hx=G.punch.x*.3*k;hz=G.punch.z*.3*k;if(t<.24)art=L.hero.at(-1);const d=S.side(G.punch.x,G.punch.z);if(t<.05&&Math.abs(d)>.05)hero.face=d>0?1:-1;if(L.hero.length<2)sq+=.12*k}
  hero.set({x:hx,z:hz,art,face:hero.face||1,squash:sq,up:G.over?1-ease(clamp((now-over)/400)):1});
- S.draw(dt,cfg.drift*Math.PI/180*(playing||!G.step?1:0),G.glow,G.hurt,pulse)}
+ S.draw(dt,cfg.drift*Math.PI/180*(playing||!G.step?1:0),G.glow,G.hurt,pulse,ready,fill,go)}
 let over=0,woke=0;
 
 /* ---- taps: on the enemy itself ---- */
@@ -100,13 +104,13 @@ function play(){if(busy)return;M.wake();woke=performance.now();if(G.over||cfg.bp
 function pause(){if(playing)held=(performance.now()-p0)/1000;playing=false;M.stop();if(G.over)over=performance.now();document.body.classList.remove('playing');setTimeout(card,G.over?700:0)}
 function card(){if(playing)return;const n=G.n,all=n.perfect+n.good+n.off+n.miss;$('go').textContent=G.over?'Play again':G.step?'Carry on':'Play';$('again').hidden=!G.step||G.over;
  $('h').textContent=G.over?'Down for the count':G.step?'Paused':'Pop-Up Beat';
- $('how').innerHTML=all?`Score <b>${G.score.toLocaleString()}</b>. Best run <b>${G.best}</b>. On the beat <b>${Math.round((n.perfect+n.good)/all*100)}%</b>.`:'Tap each enemy as it lands on the gold line. On the beat, the band grows. Off the beat, you lose a track.';
+ $('how').innerHTML=all?`Score <b>${G.score.toLocaleString()}</b>. Best run <b>${G.best}</b>. On the beat <b>${Math.round((n.perfect+n.good)/all*100)}%</b>.`:'Amber means get ready. Tap the enemy when its wedge turns green. On the beat, the band grows. Off the beat, you lose a track.';
  const e=G.errs,m=e.length>7?Math.round(e.reduce((a,x)=>a+x,0)/e.length*1000):null;$('fix').hidden=m===null||Math.abs(m)<12;if(m!==null)$('fix').textContent=`You tap about ${Math.abs(m)} ms ${m<0?'early':'late'}. Adjust for that`;$('fix').onclick=()=>{cfg.offset=clamp(cfg.offset+m,-250,250);G.errs=[];show();save();$('fix').hidden=true};
  $('card').hidden=false}
-function show(){for(const k of['look','print','cue','drift','bpm','offset'])$(k).value=cfg[k];$('safe').checked=cfg.safe;$('drift-o').textContent=cfg.drift?cfg.drift+'° a second':'still';$('bpm-o').textContent=cfg.bpm+' bpm';$('offset-o').textContent=cfg.offset+' ms';for(const k of['hero','foe'])$('no-'+k).hidden=!mine[k]}
+function show(){for(const k of['look','print','cue','light','drift','bpm','offset'])$(k).value=cfg[k];$('safe').checked=cfg.safe;$('drift-o').textContent=cfg.drift?cfg.drift+'° a second':'still';$('bpm-o').textContent=cfg.bpm+' bpm';$('offset-o').textContent=cfg.offset+' ms';for(const k of['hero','foe'])$('no-'+k).hidden=!mine[k]}
 async function dress(){const n=++busy;$('go').disabled=true;try{let l;try{l=await build(cfg.look,cfg.print,mine)}catch{delete mine.hero;delete mine.foe;l=await build(cfg.look,cfg.print)}if(n!==busy)return;S.setLook(l);L=l;G?.foes.forEach(f=>{f.fig.size=.84*L.foeSize})}catch(e){say('That look could not load','bad');console.warn(e)}finally{if(n===busy){busy=0;$('go').disabled=false}}}
 
-for(const k of['look','print','cue'])$(k).onchange=e=>{cfg[k]=e.target.value;save();const u=new URL(location);u.searchParams.set(k,cfg[k]);history.replaceState(null,'',u);if(k!=='cue')dress()};
+for(const k of['look','print','cue','light'])$(k).onchange=e=>{cfg[k]=e.target.value;save();const u=new URL(location);u.searchParams.set(k,cfg[k]);history.replaceState(null,'',u);if(k==='look'||k==='print')dress()};
 for(const k of['drift','bpm','offset'])$(k).oninput=e=>{cfg[k]=+e.target.value;show();save()};
 $('safe').onchange=e=>{cfg.safe=e.target.checked;save()};
 for(const k of['hero','foe']){$('my-'+k).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{mine[k]=await shrink(f)}catch{say('That picture could not be read','bad');return}try{localStorage.setItem(KEY+k,mine[k])}catch{}show();dress()};$('no-'+k).onclick=()=>{delete mine[k];try{localStorage.removeItem(KEY+k)}catch{}show();dress()}}

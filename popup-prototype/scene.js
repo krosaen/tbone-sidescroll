@@ -17,6 +17,9 @@ const cover=flat(new THREE.PlaneGeometry(6.3,4.9),basic({}),-.09),leaf=flat(new 
 const fold=flat(new THREE.PlaneGeometry(.05,4.6),basic({color:'#000',transparent:true,opacity:.16}),-.045);
 const wedges=[...Array(LANES)].map((_,l)=>{const a=l/LANES*TAU,b=(l+1)/LANES*TAU,g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,Math.sin(b)*R,0,Math.cos(b)*R,Math.sin(a)*R,0,Math.cos(a)*R],3));
  const m=new THREE.Mesh(g,basic({side:THREE.DoubleSide}));scene.add(m);return m});
+/* the countdown: green grows out from the middle of a wedge and covers it exactly on the beat */
+export const READY='#ffb000',GO='#12c94f';
+const fills=wedges.map(w=>{const m=new THREE.Mesh(w.geometry,basic({color:GO,side:THREE.DoubleSide}));m.position.y=.003;m.visible=false;scene.add(m);return m});
 const lines=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#2b2118',transparent:true,opacity:.6}));
 {const p=[];for(let l=0;l<LANES;l++){const a=l/LANES*TAU,b=(l+1)/LANES*TAU;p.push(0,.004,0,Math.sin(a)*R,.004,Math.cos(a)*R,Math.sin(a)*R,.004,Math.cos(a)*R,Math.sin(b)*R,.004,Math.cos(b)*R)}lines.geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3))}scene.add(lines);
 const line=flat(new THREE.RingGeometry(LINE-.022,LINE+.022,72),basic({color:'#ffbf2e',transparent:true}),.008);
@@ -55,9 +58,10 @@ addEventListener('resize',size);
 
 const A=new THREE.Color,B=new THREE.Color,V=new THREE.Vector3;
 /* glow[l]: 0..1 gold; hurt[l]: 0..1 red */
-export function draw(dt,drift,glow,hurt,pulse){yaw=(yaw+drift*dt)%TAU;shake*=Math.exp(-dt*9);
+/* ready[l]: 0..1 amber; fill[l]: how far the green has grown; go[l]: 0..1 all green */
+export function draw(dt,drift,glow,hurt,pulse,ready,fill,go){yaw=(yaw+drift*dt)%TAU;shake*=Math.exp(-dt*9);
  const j=shake*.09;cam.position.set(Math.sin(yaw)*Math.sin(polar)*dist+(Math.random()-.5)*j,Math.cos(polar)*dist+.1+(Math.random()-.5)*j,Math.cos(yaw)*Math.sin(polar)*dist);cam.lookAt(0,.12,0);cam.updateMatrixWorld();
- if(look)wedges.forEach((w,l)=>{A.set(look.page[l%2]).lerp(B.set(look.glow),glow[l]);A.lerp(B.set('#e2323c'),hurt[l]);w.material.color.copy(A)});
+ if(look)wedges.forEach((w,l)=>{A.set(look.page[l%2]).lerp(B.set(look.glow),glow[l]);A.lerp(B.set(READY),ready[l]);A.lerp(B.set(GO),go[l]);A.lerp(B.set('#e2323c'),hurt[l]);const f=fills[l],n=fill[l];f.visible=n>.01&&n<1;if(f.visible)f.scale.set(n,1,n);w.material.color.copy(A)});
  line.material.opacity=.65+.35*pulse;line.scale.setScalar(1+.02*pulse);
  for(;ringN<rings.length;ringN++)rings[ringN].visible=false;ringN=0;
  for(const b of bits)if(b.l>0){b.l-=dt;b.v.y-=6*dt;b.m.position.addScaledVector(b.v,dt);b.m.rotation.x+=dt*9;b.m.visible=b.l>0}
