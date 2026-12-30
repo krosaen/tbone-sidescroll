@@ -36,9 +36,11 @@ function tone(out,t,f,d,v,type='sine',to=f,cut=0){const o=ac.createOscillator();
 function noise(out,t,d,v,f,type='highpass'){const o=ac.createBufferSource();o.buffer=hiss;const l=ac.createBiquadFilter();l.type=type;l.frequency.value=f;o.connect(l).connect(env(t,d,v,out));keep(o,t,d)}
 
 /* k counts sixteenths from the start; at = page-clock seconds when it should be heard */
-export function step(k,at,len){if(!on()||off===null)return;let t=at+off-latency();if(t<ac.currentTime-.03)return;t=Math.max(t,ac.currentTime);
+export function step(k,at,len,ands){if(!on()||off===null)return;let t=at+off-latency();if(t<ac.currentTime-.03)return;t=Math.max(t,ac.currentTime);
  const s=mod(k,16),bar=mod(Math.floor(k/16),4);
  if(s%4===0){tone(bus[0],t,165,.22,.95,'sine',48);noise(bus[0],t,.02,.25,2000)}
+ /* once enemies land between beats, a woodblock marks the halfway points even when the hats are out */
+ if(ands&&s%4===2)tone(master,t,1150,.06,.16,'triangle',900);
  if(s%2===0)noise(bus[1],t,s%4===2?.09:.035,s%4===2?.2:.13,8000);
  if(s===4||s===12){noise(bus[1],t,.16,.42,1500,'bandpass');tone(bus[1],t,210,.09,.25,'triangle',150)}
  if([0,3,6,8,11,14].includes(s))tone(bus[2],t,hz(ROOTS[bar]+(s===6||s===14?12:0)),len*2.2,.5,'sawtooth',undefined,620);

@@ -49,6 +49,7 @@ summary{padding:10px 0;font-weight:700;cursor:pointer}.row input[type=checkbox]{
  <div class="row"><label for="print">Print style</label><select id="print"></select></div>
  <div class="row"><label for="cue">Beat cue</label><select id="cue"><option value="ring">Closing ring</option><option value="hop">Hop to the line</option></select></div>
  <div class="row"><label for="light">Beat light</label><select id="light"><option value="count">Amber, green fills</option><option value="two">Amber, then green</option><option value="fade">Slow gold glow</option></select></div>
+ <div class="row"><label for="pace">Rhythm</label><select id="pace"><option value="beats">On the beat only</option><option value="gentle">Gets harder slowly</option><option value="fast">Gets harder fast</option></select></div>
  <div class="row"><label for="window">Timing window</label><span><input type="range" id="window" min="80" max="260" step="10"><output id="window-o"></output></span></div>
  <div class="row"><div>Hero picture</div><span><label class="pic">Choose<input type="file" id="my-hero" accept="image/*" aria-label="Choose a hero picture"></label><button id="no-hero" hidden>Remove</button></span></div>
  <div class="row"><div>Enemy picture</div><span><label class="pic">Choose<input type="file" id="my-foe" accept="image/*" aria-label="Choose an enemy picture"></label><button id="no-foe" hidden>Remove</button></span></div>
@@ -56,6 +57,7 @@ summary{padding:10px 0;font-weight:700;cursor:pointer}.row input[type=checkbox]{
  <div class="row"><label for="bpm">Tempo</label><span><input type="range" id="bpm" min="70" max="150" step="2"><output id="bpm-o"></output></span></div>
  <div class="row"><label for="drift">Camera drift</label><span><input type="range" id="drift" min="0" max="30" step="1"><output id="drift-o"></output></span></div>
  <div class="row"><label for="offset">Tap offset</label><span><input type="range" id="offset" min="-250" max="250" step="1"><output id="offset-o"></output></span></div>
+ <div class="row"><label for="next">Next enemy</label><span><input type="checkbox" id="next">light up only the next one</span></div>
  <div class="row"><label for="pairs">Two at once</label><span><input type="checkbox" id="pairs">in the last two rhythms</span></div>
  <div class="row"><label for="safe">Can't lose</label><span><input type="checkbox" id="safe"></span></div>
  <div class="row"><div>Sound</div><button id="mute" aria-pressed="false" style="justify-self:start">Sound on</button></div>
