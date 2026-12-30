@@ -15,13 +15,15 @@ const LEVELS=[
  {name:'Three three two',p:[[0,1.5,3,4,5.5,7],[0,1.5,3,4,5.5,6.5,7]]},
  {name:'Clave',p:[[0,1.5,3,5,6],[1,2,4,5.5,7]]},
  {name:'Syncopated',p:[[0,.75,1.5,2.5,3,4,4.75,5.5,6.5],[0,.75,2,2.75,3.5,4.5,5.25,6,7]]}];
-const PER=4,INTRO=8,TRAVEL=4,STEP=(S.RIM-S.LINE)/TRAVEL,PERFECT=.06,GOOD=.13,LATE=.4,REACH=1.25;
+const PER=4,INTRO=8,TRAVEL=4,STEP=(S.RIM-S.LINE)/TRAVEL,REACH=1.25,PAIRS=5;
+/* seconds either side of the beat that still count; set by "Timing window" */
+const good=()=>cfg.window/1000,perfect=()=>good()*.45,GAP=.45;
 
 /* ---- settings ---- */
-const KEY='popup-proto-v1',cfg={look:'engraving',print:'none',cue:'hop',light:'count',drift:4,bpm:100,offset:0,safe:false};
+const KEY='popup-proto-v1',cfg={look:'engraving',print:'none',cue:'ring',light:'count',pairs:false,window:180,drift:4,bpm:100,offset:0,safe:false};
 try{const o=JSON.parse(localStorage.getItem(KEY));for(const k in cfg)if(typeof o?.[k]===typeof cfg[k])cfg[k]=o[k]}catch{}
 for(const k of['look','print','cue','light'])if(q.get(k))cfg[k]=q.get(k);if(q.get('bpm'))cfg.bpm=+q.get('bpm');
-if(!PRINTS[cfg.print])cfg.print='none';if(!['hop','ring'].includes(cfg.cue))cfg.cue='hop';if(!['count','two','fade'].includes(cfg.light))cfg.light='count';cfg.bpm=clamp(cfg.bpm||100,70,150);
+if(!PRINTS[cfg.print])cfg.print='none';if(!['hop','ring'].includes(cfg.cue))cfg.cue='ring';cfg.window=clamp(cfg.window||180,80,260);if(!['count','two','fade'].includes(cfg.light))cfg.light='count';cfg.bpm=clamp(cfg.bpm||100,70,150);
 const mine={};for(const k of['hero','foe'])try{const v=localStorage.getItem(KEY+k);if(v)mine[k]=v}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
 
@@ -32,22 +34,24 @@ function reset(){G?.foes.forEach(f=>f.fig.gone());G={bpm:cfg.bpm,foes:[],phrase:
 
 function phrase(){const n=G.phrase++,lv=Math.floor(n/PER)<LEVELS.length?Math.floor(n/PER):2+Math.floor(Math.random()*(LEVELS.length-2)),at=INTRO+n*8,P=LEVELS[lv];
  G.calls=[...(G.calls||[]).filter(c=>!c.done),...(n%PER===0||n>=PER*LEVELS.length?[{at:at-TRAVEL,name:P.name,lv}]:[])];
- for(const b of P.p[(n%PER)>>1])add(at+b)}
-function add(note){let l,k=0;do{l=(G.lane+[1,2,3,4,5,6,7][Math.random()*7|0])%S.LANES}while(k++<30&&G.foes.some(f=>f.lane===l&&!f.out&&Math.abs(f.note-note)<2.2));G.lane=l;
+ for(const b of P.p[(n%PER)>>1]){add(at+b,false,lv<2?.95:.24);if(cfg.pairs&&lv>=PAIRS&&b%4===0)add(at+b,true)}}
+/* is a beat free? One enemy per beat, so returning enemies wait for a gap */
+const free=(note,gap,me)=>!G.foes.some(o=>o!==me&&!o.out&&Math.abs(o.note-note)<gap);
+function add(note,pair,gap){if(!pair&&!free(note,gap)||pair&&G.foes.filter(o=>!o.out&&Math.abs(o.note-note)<.24).length!==1)return;let l,k=0;do{l=(G.lane+[1,2,3,4,5,6,7][Math.random()*7|0])%S.LANES}while(k++<30&&G.foes.some(f=>f.lane===l&&!f.out&&Math.abs(f.note-note)<2.2));G.lane=l;
  G.foes.push({lane:l,note,hp:2,fig:S.figure(.84*L.foeSize),lag:0,out:0,born:note-TRAVEL-.6})}
 
 function band(d){const o=G.band;G.band=clamp(o+d,1,M.TRACKS.length);if(G.band===o)return;G.peak=Math.max(G.peak,G.band);if(d>0){M.layers(G.band,pageAt(Math.ceil(beatOf(clockAt(performance.now())))));M.cheer()}else M.layers(G.band)}
 function say(t,c=''){const e=$('say');e.textContent=t;e.className='';void e.offsetWidth;e.className='on '+c}
 
 /* time: when the finger landed, in song seconds */
-function strike(f,time){const b=beatOf(time),err=(b-f.note)*60/G.bpm,a=Math.abs(err),r=a<=PERFECT?'perfect':a<=GOOD?'good':'off',[x,z]=spot(f);
+function strike(f,time){const b=beatOf(time),err=(b-f.note)*60/G.bpm,a=Math.abs(err),r=a<=perfect()?'perfect':a<=good()?'good':'off',[x,z]=spot(f);
  G.n[r]++;if(a<.3){G.errs.push(err);if(G.errs.length>32)G.errs.shift()}
  M.hit(r,Math.round(b*4));G.punch={t:performance.now(),x,z};
  if(r==='off'){f.hp--;G.streak=0;band(-1);G.score+=20;say(err<0?'Too early':'Too late','bad');S.confetti(x,z,4,['#fff','#bbb'])}
  else{f.hp=0;G.streak++;G.best=Math.max(G.best,G.streak);G.score+=(r==='perfect'?100:60)*G.band;if(G.streak%4===0)band(1);say(r==='perfect'?'Perfect':err<0?'Good, a bit early':'Good, a bit late',r);
   S.confetti(x,z,r==='perfect'?14:8,[L.glow,'#fff',L.book]);S.bump(r==='perfect'?.8:.4);if(r==='perfect')S.shout(['POW!','BAM!','WHAM!'][G.n.perfect%3],x,z,['#e2323c','#2f7fd0','#f08a1c'][G.n.perfect%3])}
  if(f.hp<=0){f.out=performance.now();f.outR=radius(f,b)}
- else{const old=radius(f,b);let d=2;while(d<5&&G.foes.some(o=>o!==f&&!o.out&&o.lane===f.lane&&Math.abs(o.note-f.note-d)<.6))d++;f.note+=d;f.lag=old-radius(f,b)}
+ else{const old=radius(f,b);const gap=G.level<2?.95:GAP;let d=2;while(d<24&&!free(f.note+d,gap,f))d+=.25;f.note+=d;f.lag=old-radius(f,b)}
  hud()}
 function miss(f){f.out=performance.now();f.outR=S.LINE;f.won=true;G.n.miss++;G.streak=0;if(!cfg.safe)G.hearts--;G.hurt[f.lane]=1;band(-1);M.hurt();S.bump(1.6);say('Missed','bad');try{navigator.vibrate?.(60)}catch{}hud();if(G.hearts<=0){G.over=true;pause()}}
 
@@ -62,8 +66,8 @@ function place(f,b,now,dt){const u=f.note-b,a=S.laneAngle(f.lane);f.lag*=Math.ex
  f.fig.set({x:f.x,z:f.z,y,up,art,face:f.face,fade,squash:!f.out&&u<TRAVEL&&u>0&&cfg.cue==='hop'&&hop(u).y<.01?.95+.05*clamp((Math.ceil(u)-u)*5):1,tint:f.hp<2&&!f.out?.72:1});return true}
 
 /* amber on the beat before, green on the beat for as long as a tap still counts as on the beat */
-function light(f,u,ready,fill,go){const l=f.lane,late=-u*60/G.bpm;if(u>1||late>GOOD+.12)return;
- if(u>0){ready[l]=1;if(cfg.light==='count')fill[l]=Math.max(fill[l],1-u)}else go[l]=Math.max(go[l],1-clamp((late-GOOD)/.12))}
+function light(f,u,ready,fill,go){const l=f.lane,late=-u*60/G.bpm;if(u>1||late>good()+.12)return;
+ if(u>0){ready[l]=1;if(cfg.light==='count')fill[l]=Math.max(fill[l],1-u)}else go[l]=Math.max(go[l],1-clamp((late-good())/.12))}
 
 function frame(){requestAnimationFrame(frame);const now=performance.now(),dt=clamp((now-last)/1000,0,.1);last=now;if(!L||!G)return;M.sync();
  if(playing&&!bot&&M.exists()&&!M.on()&&now-woke>1500)pause();
@@ -72,7 +76,7 @@ function frame(){requestAnimationFrame(frame);const now=performance.now(),dt=cla
   while(INTRO+G.phrase*8<b+TRAVEL+2)phrase();
   for(const c of G.calls||[])if(!c.done&&b>=c.at){c.done=true;G.level=c.lv;if(c.lv&&G.hearts<5)G.hearts++;$('title').textContent=c.name;$('title').className='';void $('title').offsetWidth;$('title').className='on';hud()}
   if(bot)think(b,s);
-  for(const f of G.foes)if(!f.out&&playing&&b>f.note+LATE)miss(f)}
+  for(const f of G.foes)if(!f.out&&playing&&(b-f.note)*60/G.bpm>good()+.11)miss(f)}
  const glow=Array(S.LANES).fill(0),ready=[...glow],fill=[...glow],go=[...glow];
  G.foes=G.foes.filter(f=>{if(!f.out&&b<f.born){f.fig.g.visible=f.fig.s.visible=false;return true}f.fig.g.visible=f.fig.s.visible=true;const ok=place(f,b,now,dt);if(!ok){f.fig.gone();return false}
   if(!f.out){const u=f.note-b;if(cfg.light==='fade'){if(u<1){const v=u>0?.75*(1-u)**2:1;glow[f.lane]=Math.max(glow[f.lane],v)}}else light(f,u,ready,fill,go)
@@ -107,12 +111,12 @@ function card(){if(playing)return;const n=G.n,all=n.perfect+n.good+n.off+n.miss;
  $('how').innerHTML=all?`Score <b>${G.score.toLocaleString()}</b>. Best run <b>${G.best}</b>. On the beat <b>${Math.round((n.perfect+n.good)/all*100)}%</b>.`:'Amber means get ready. Tap the enemy when its wedge turns green. On the beat, the band grows. Off the beat, you lose a track.';
  const e=G.errs,m=e.length>7?Math.round(e.reduce((a,x)=>a+x,0)/e.length*1000):null;$('fix').hidden=m===null||Math.abs(m)<12;if(m!==null)$('fix').textContent=`You tap about ${Math.abs(m)} ms ${m<0?'early':'late'}. Adjust for that`;$('fix').onclick=()=>{cfg.offset=clamp(cfg.offset+m,-250,250);G.errs=[];show();save();$('fix').hidden=true};
  $('card').hidden=false}
-function show(){for(const k of['look','print','cue','light','drift','bpm','offset'])$(k).value=cfg[k];$('safe').checked=cfg.safe;$('drift-o').textContent=cfg.drift?cfg.drift+'° a second':'still';$('bpm-o').textContent=cfg.bpm+' bpm';$('offset-o').textContent=cfg.offset+' ms';for(const k of['hero','foe'])$('no-'+k).hidden=!mine[k]}
+function show(){for(const k of['look','print','cue','light','drift','bpm','offset','window'])$(k).value=cfg[k];$('safe').checked=cfg.safe;$('pairs').checked=cfg.pairs;$('window-o').textContent='± '+cfg.window+' ms';$('drift-o').textContent=cfg.drift?cfg.drift+'° a second':'still';$('bpm-o').textContent=cfg.bpm+' bpm';$('offset-o').textContent=cfg.offset+' ms';for(const k of['hero','foe'])$('no-'+k).hidden=!mine[k]}
 async function dress(){const n=++busy;$('go').disabled=true;try{let l;try{l=await build(cfg.look,cfg.print,mine)}catch{delete mine.hero;delete mine.foe;l=await build(cfg.look,cfg.print)}if(n!==busy)return;S.setLook(l);L=l;G?.foes.forEach(f=>{f.fig.size=.84*L.foeSize})}catch(e){say('That look could not load','bad');console.warn(e)}finally{if(n===busy){busy=0;$('go').disabled=false}}}
 
 for(const k of['look','print','cue','light'])$(k).onchange=e=>{cfg[k]=e.target.value;save();const u=new URL(location);u.searchParams.set(k,cfg[k]);history.replaceState(null,'',u);if(k==='look'||k==='print')dress()};
-for(const k of['drift','bpm','offset'])$(k).oninput=e=>{cfg[k]=+e.target.value;show();save()};
-$('safe').onchange=e=>{cfg.safe=e.target.checked;save()};
+for(const k of['drift','bpm','offset','window'])$(k).oninput=e=>{cfg[k]=+e.target.value;show();save()};
+for(const k of['safe','pairs'])$(k).onchange=e=>{cfg[k]=e.target.checked;save()};
 for(const k of['hero','foe']){$('my-'+k).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{mine[k]=await shrink(f)}catch{say('That picture could not be read','bad');return}try{localStorage.setItem(KEY+k,mine[k])}catch{}show();dress()};$('no-'+k).onclick=()=>{delete mine[k];try{localStorage.removeItem(KEY+k)}catch{}show();dress()}}
 $('go').onclick=play;$('again').onclick=()=>{reset();play()};$('pause').onclick=()=>pause();$('mute').onclick=e=>{const m=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',m);e.currentTarget.textContent=m?'Sound off':'Sound on';M.mute(m)};
 
