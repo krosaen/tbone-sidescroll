@@ -43,7 +43,7 @@ h1{margin:0 0 2px;font-size:24px}.box p{margin:.35em 0;color:var(--dim);font-siz
 <div id="card"><div class="box"><h1 id="ttl">Wizard on the Peak</h1><p id="sub">Loading…</p>
 <div class="pick" role="group" aria-label="Controls"><button data-c="cast"><b>Two hands</b><span>Each stick throws spheres. Same way = one big one.</span></button><button data-c="shield"><b>Hand and shield</b><span>Left shields, right throws. Same way = parry.</span></button></div>
 <p id="tip"></p><p class="keys">Keyboard: W A S D is the left hand, arrow keys the right. P pauses. A gamepad works too.</p>
-<div class="row"><label>Start at <select id="wave"><option value="1">1: Swarm</option><option value="2">2: Ring</option><option value="3">3: Racer</option></select></label><label>Speed <select id="pace"><option value=".8">Slower</option><option value="1">Normal</option><option value="1.25">Faster</option></select></label><label>Wizard <select id="look"></select></label><label><input type="checkbox" id="snd" checked> Sound</label></div>
+<div class="row"><label>Start at <select id="wave"><option value="1">1: Swarm</option><option value="2">2: Ring</option><option value="3">3: Huge dragon</option></select></label><label>Speed <select id="pace"><option value=".8">Slower</option><option value="1">Normal</option><option value="1.25">Faster</option></select></label><label>Wizard <select id="look"></select></label><label><input type="checkbox" id="snd" checked> Sound</label></div>
 <button id="go" disabled>Play</button></div></div>
 <script>
 function trouble(m){if(window.wizardDebug)return;document.getElementById('sub').textContent='This phone or browser could not start the game: '+m}
@@ -62,10 +62,10 @@ if(['1','2','3'].includes(Q.get('wave')))$('wave').value=Q.get('wave');$('pace')
 $('look').onchange=e=>{cfg.look=e.target.value;save();Q.set('look',cfg.look);Q.set('c',cfg.c);Q.set('wave',$('wave').value);location.search=Q};
 $('snd').checked=cfg.snd;snd.setSound(cfg.snd);
 const view=createView($('c'),{look:cfg.look}),isBot=Q.has('bot');let g,playing=false,started=false;const inp={l:{on:false,a:Math.PI},r:{on:false,a:0}};
-function fresh(){g=createGame({mode:cfg.c,rim:view.rim,wave:+$('wave').value,pace:+cfg.pace});started=false;hud()}
+function fresh(){g=createGame({mode:cfg.c,rim:view.rim,wave:+$('wave').value,pace:+cfg.pace,path:Q.has('path')?Math.max(0,Math.min(11,Q.get('path')-1||0)):-1});started=false;hud()}
 /* ---- card ---- */
 function card(){const over=g.over;$('ttl').textContent=over?'The dragons win':started?'Paused':'Wizard on the Peak';
- $('sub').textContent=over?`Score ${g.score}, wave ${g.waveNo}. Best ${cfg.best[cfg.c]||0}.`:started?`Wave ${g.waveNo}, score ${g.score}.`:'Three hearts, endless dragons. Shoot fireballs out of the air, and hit the purple eagle for an upgrade.';
+ $('sub').textContent=over?`Score ${g.score}, wave ${g.waveNo}. Best ${cfg.best[cfg.c]||0}.`:started?`Wave ${g.waveNo}, score ${g.score}.`:'Three hearts, endless dragons. Shoot fireballs out of the air, and hit the crystal eagle for an upgrade.';
  $('tip').textContent=cfg.c==='cast'?'Put a thumb down on each side, push to throw, and hold to keep throwing.':'Left thumb blocks. Push both the same way just before a fireball lands to send it back.';
  for(const b of document.querySelectorAll('[data-c]'))b.setAttribute('aria-pressed',b.dataset.c===cfg.c);$('go').textContent=over?'Play again':started?'Resume':'Play'}
 function setPlay(p){playing=p;$('card').hidden=p;$('pause').style.visibility=p?'':'hidden';off('l');off('r');if(p){started=true;snd.wake()}else card()}
@@ -98,10 +98,10 @@ addEventListener('blur',leave);document.addEventListener('visibilitychange',()=>
 /* ---- loop ---- */
 function size(){view.resize(innerWidth,innerHeight);homes()}
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(size,120)});
-const NAMES={1:'Swarm',2:'Ring of dragons',3:'Racer'};let last=0,acc=0,ended=0;
+const NAMES={2:'Ring of dragons',3:'The huge dragon'};let last=0,acc=0,ended=0;
 function frame(n){requestAnimationFrame(frame);const real=Math.min(.1,(n-last)/1000||0);last=n;gamepad();
  if(playing){acc+=real;while(acc>=1/120){acc-=1/120;if(isBot)bot(g,inp,.8);g.step(1/120,inp)}
-  for(const e of g.ev){view.event(e);snd.play(e);if(e.type==='wave')say(NAMES[e.kind]);if(e.type==='upgrade')say(e.name);if(e.type==='squeeze')say('The ring is closing!');if(e.type==='over'){ended=1.6;if(!isBot&&g.score>(cfg.best[cfg.c]||0)){cfg.best[cfg.c]=g.score;save()}}}g.ev.length=0;hud();
+  for(const e of g.ev){view.event(e);snd.play(e);if(e.type==='wave')say(NAMES[e.kind]||'Wave '+e.no,e.kind===1?900:1700);if(e.type==='recoil'&&e.left)say(e.left+' more to go');if(e.type==='beaten')say('It flees!');if(e.type==='upgrade')say(e.name);if(e.type==='squeeze')say('The ring is closing!');if(e.type==='over'){ended=1.6;if(!isBot&&g.score>(cfg.best[cfg.c]||0)){cfg.best[cfg.c]=g.score;save()}}}g.ev.length=0;hud();
   if(ended>0&&(ended-=real)<=0)setPlay(false)}
  view.draw(g,playing?real:real*.25,real)}
 await view.ready;size();fresh();card();$('go').disabled=false;$('pause').style.visibility='hidden';if(isBot)setPlay(true);requestAnimationFrame(frame);

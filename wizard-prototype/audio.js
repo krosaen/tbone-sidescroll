@@ -31,6 +31,12 @@ export function play(e){if(!ok())return;const r=.92+Math.random()*.16;switch(e.t
  case'kill':if(e.kind==='small'){noise(nz,0,.15,.3,1500*r,200,.8);tone(0,700*r,120,.16,.14,'triangle',.2)}else{noise(nz,0,.7,.6,1800,90,.6,'lowpass',.4);tone(0,420,50,.75,.3,'sawtooth',.4);tone(.05,300,40,.7,.25)}break;
  case'inhale':noise(nz,0,.55,.1,300,1700,1.4,'bandpass',0,.4);break;
  case'spit':noise(nz,0,.42,.4,900,160,.7,'bandpass',.15,.02);tone(0,130,60,.35,.25,'sawtooth');break;
+ case'turnaway':[0,.12,.24].forEach((t,i)=>tone(t,300-i*50,520-i*60,.3,.12,'sawtooth',.4));break;
+ case'curl':noise(nz,0,.6,.35,500,2600,1.2,'bandpass',.3,.25);for(let i=0;i<9;i++)noise(nz,.08+i*.055,.03,.22,2600-i*120,900,3);tone(0,90,160,.7,.2,'triangle',.2,.2);break;
+ case'growl':{const n=ac.currentTime,g=ac.createGain(),f=ac.createBiquadFilter(),lf=ac.createOscillator(),lg=ac.createGain();f.type='lowpass';f.frequency.setValueAtTime(260,n);f.frequency.linearRampToValueAtTime(900,n+.6);f.frequency.exponentialRampToValueAtTime(180,n+1.7);lf.frequency.value=23;lg.gain.value=26;lf.connect(lg);for(const k of[1,1.49,2.02]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(52*k,n);o.frequency.linearRampToValueAtTime(74*k,n+.6);o.frequency.exponentialRampToValueAtTime(40*k,n+1.7);lg.connect(o.frequency);o.connect(f);o.start(n);o.stop(n+1.8)}lf.start(n);lf.stop(n+1.8);env(g,n,.5,.3,1.4);f.connect(g).connect(out);g.connect(echo);noise(nz,0,1.3,.25,300,120,.8,'bandpass',.3,.3)}break;
+ case'chomp':{const k=Math.min(1,.4+e.near*.6);noise(nz,0,.05,.5*k,3400*r,900,1.4,'bandpass',.25,.002);tone(0,150,46,.16,.5*k,'triangle',.15);noise(nz,.02,.2,.25*k,700,140,.8,'lowpass')}break;
+ case'recoil':tone(0,230,60,1,.35,'sawtooth',.5,.05);tone(.04,347,92,.9,.18,'sawtooth',.5,.05);noise(nz,0,.8,.5,1600,160,.7,'bandpass',.4);break;
+ case'beaten':[0,3,7,10,15].forEach((s,i)=>tone(i*.1,294*2**(s/12),294*2**(s/12),.6,.13,'triangle',.5));break;
  case'swoosh':noise(nz,0,.35,.2,600,2400,1.2,'bandpass',.2,.12);break;
  case'dive':tone(0,500,1500,.4,.1,'sawtooth',.4);break;
  case'wave':if(e.kind===2){tone(0,95,58,1.1,.35,'sawtooth',.4,.1);noise(nz,0,1.1,.3,500,140,1.2,'bandpass',.4,.12)}else if(e.kind===1)[0,.08,.15,.25].forEach((t,i)=>tone(t,900+i*140,600,.09,.06,'sawtooth',.5));else{tone(0,700,1500,.22,.12,'sawtooth',.5);noise(nz,0,.5,.3,600,3400,1.4,'bandpass',.4,.2)}break;
