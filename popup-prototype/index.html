@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05070c">
+<title>Pop-Up Beat</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js"}}</script>
+<style>
+:root{--ink:#2b2118;--paper:#fbf3df;--gold:#ffbf2e;--red:#d3303a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#05070c;color:var(--paper);font:16px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;border:0}
+#top{position:fixed;left:0;right:0;top:0;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));display:flex;gap:12px;align-items:flex-start;pointer-events:none}
+#hearts{font-size:23px;line-height:1;letter-spacing:2px;color:#ff5a62;text-shadow:0 1px 3px #000}#hearts s{text-decoration:none;color:#ffffff50}
+.sc{margin-left:auto;text-align:right;font-weight:800;font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000}#streak{display:block;font-size:13px;font-weight:600;min-height:1.2em}
+#pause{pointer-events:auto;width:44px;height:44px;border-radius:10px;background:var(--paper);color:var(--ink);font-weight:900}
+#band{position:fixed;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:6px;pointer-events:none}
+#band b{padding:7px 0;width:62px;text-align:center;font-size:13px;border-radius:6px;background:#0008;color:#ffffff90;transform:rotateX(50deg) scale(.94);transition:transform .2s,background .2s}
+#band b.on{background:var(--gold);color:var(--ink);transform:none}
+#say,#title{position:fixed;left:0;right:0;text-align:center;pointer-events:none;opacity:0;font-weight:800;text-shadow:0 0 4px #000,0 2px 5px #000}
+#say{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 46px);font-size:20px}#say.on{animation:f .8s}#say.perfect{color:var(--gold)}#say.bad{color:#ff8d86}
+#title{top:calc(max(10px,env(safe-area-inset-top)) + 54px);font-size:28px}#title.on{animation:f 2.6s}
+@keyframes f{0%{opacity:0;transform:translateY(8px)}8%,65%{opacity:1;transform:none}100%{opacity:0}}
+#card{position:fixed;inset:0;overflow:auto;display:flex;padding:14px;background:#0006}#card[hidden]{display:none}
+.box{margin:auto;width:min(400px,100%);background:var(--paper);color:var(--ink);border-radius:8px;padding:18px 20px;box-shadow:0 8px 0 #7b2f2a,0 18px 40px #000a}
+h1{margin:0;font-size:27px;line-height:1.15}#how{margin:6px 0 12px}
+.go{display:flex;gap:8px}.go button{flex:1;min-height:50px;border-radius:8px;font-weight:800;font-size:18px;background:#e8dcc0}.go #go{background:var(--red);color:#fff}button:disabled{opacity:.5}
+#fix{width:100%;min-height:44px;margin-top:8px;border-radius:8px;background:var(--gold);font-weight:700;font-size:15px}
+.row{display:grid;grid-template-columns:104px 1fr;gap:8px;align-items:center;min-height:44px;font-size:15px}.row select{width:100%;height:38px;border:1px solid #b9a77f;border-radius:6px;background:#fff;padding:0 8px;font-size:16px}
+.row span{display:flex;gap:8px;align-items:center}.row input[type=range]{flex:1;min-width:0;accent-color:var(--red)}output{font-size:13px;min-width:78px;text-align:right}
+.pic{position:relative;flex:1;min-height:38px;display:grid;place-items:center;border-radius:6px;background:#e8dcc0;font-weight:600}.pic input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.pic:focus-within{outline:2px solid var(--red)}
+.row button{min-height:38px;border-radius:6px;padding:0 10px;background:none;text-decoration:underline}
+summary{padding:10px 0;font-weight:700;cursor:pointer}.row input[type=checkbox]{width:22px;height:22px;accent-color:var(--red)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Game board"></canvas>
+<div id="top"><div id="hearts"></div><div class="sc"><span id="score">0</span><span id="streak"></span></div><button id="pause" aria-label="Pause">❚❚</button></div>
+<div id="title" role="status"></div><div id="say"></div><div id="band"></div>
+<div id="card"><div class="box">
+ <h1 id="h">Pop-Up Beat</h1><p id="how">Loading…</p>
+ <div class="go"><button id="go" disabled>Play</button><button id="again" hidden>Start over</button></div>
+ <button id="fix" hidden></button>
+ <div class="row" style="margin-top:10px"><label for="look">Look</label><select id="look"></select></div>
+ <div class="row"><label for="print">Print style</label><select id="print"></select></div>
+ <div class="row"><label for="cue">Beat cue</label><select id="cue"><option value="hop">Hop to the line</option><option value="ring">Closing ring</option></select></div>
+ <div class="row"><div>Hero picture</div><span><label class="pic">Choose<input type="file" id="my-hero" accept="image/*" aria-label="Choose a hero picture"></label><button id="no-hero" hidden>Remove</button></span></div>
+ <div class="row"><div>Enemy picture</div><span><label class="pic">Choose<input type="file" id="my-foe" accept="image/*" aria-label="Choose an enemy picture"></label><button id="no-foe" hidden>Remove</button></span></div>
+ <details><summary>More settings</summary>
+ <div class="row"><label for="bpm">Tempo</label><span><input type="range" id="bpm" min="70" max="150" step="2"><output id="bpm-o"></output></span></div>
+ <div class="row"><label for="drift">Camera drift</label><span><input type="range" id="drift" min="0" max="30" step="1"><output id="drift-o"></output></span></div>
+ <div class="row"><label for="offset">Tap offset</label><span><input type="range" id="offset" min="-250" max="250" step="1"><output id="offset-o"></output></span></div>
+ <div class="row"><label for="safe">Can't lose</label><span><input type="checkbox" id="safe"></span></div>
+ <div class="row"><div>Sound</div><button id="mute" aria-pressed="false" style="justify-self:start">Sound on</button></div>
+ </details>
+</div></div>
+<script>
+{const bad=m=>{if(document.getElementById('go').disabled)document.getElementById('how').textContent='Could not start: '+m};
+addEventListener('error',e=>bad(e.message||'a file did not load ('+(e.target.src||'')+')'),true);addEventListener('unhandledrejection',e=>bad(e.reason))}
+</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

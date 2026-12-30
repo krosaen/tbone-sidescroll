@@ -8,3 +8,6 @@ squirrel-studies/refs/
 
 # Model source files stay local; the game only needs the .glb
 wizard-prototype/blender/
+
+# Pictures we have not cleared for publishing
+popup-prototype/pics/
