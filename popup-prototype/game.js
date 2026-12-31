@@ -124,7 +124,7 @@ for(const k of['safe','pairs','next'])$(k).onchange=e=>{cfg[k]=e.target.checked;
 for(const k of['hero','foe']){$('my-'+k).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{mine[k]=await shrink(f)}catch{say('That picture could not be read','bad');return}try{localStorage.setItem(KEY+k,mine[k])}catch{}show();dress()};$('no-'+k).onclick=()=>{delete mine[k];try{localStorage.removeItem(KEY+k)}catch{}show();dress()}}
 $('go').onclick=play;$('again').onclick=()=>{reset();play()};$('pause').onclick=()=>pause();$('mute').onclick=e=>{const m=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',m);e.currentTarget.textContent=m?'Sound off':'Sound on';M.mute(m)};
 
-const ok=await available();if(!ok.includes(cfg.look))cfg.look=ok.includes('engraving')?'engraving':'paper';
+const ok=await available();if(!ok.includes(cfg.look))cfg.look=['engraving','paper','drawn'].find(k=>ok.includes(k));
 $('look').innerHTML=ok.map(k=>`<option value="${k}">${LOOKS[k].name}</option>`).join('');$('print').innerHTML=Object.entries(PRINTS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 await dress();reset();show();card();requestAnimationFrame(frame);if(bot)play();
 window.popup={get G(){return G},get cfg(){return cfg},S,M,clock:()=>beatOf(clockAt(performance.now())),pageAt,get playing(){return playing}};
